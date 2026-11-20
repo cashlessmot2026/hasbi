@@ -2,7 +2,7 @@
 
 Menú digital instalable de **Hasbi – Cocina rápida libanesa**. El cliente arma su pedido, la app le sugiere acompañantes antes de terminar, genera un **ticket en imagen** y abre **WhatsApp (+57 323 225 2945)** con el pedido precargado.
 
-**En vivo:** https://cashlessmot2026.github.io/hasbi/
+**En vivo:** https://hasbi.online/
 
 ## Stack
 - React 18 + Vite 5
@@ -21,7 +21,7 @@ Menú digital instalable de **Hasbi – Cocina rápida libanesa**. El cliente ar
 - El pedido se guarda en la tabla `orders`
 
 ## Panel de administración (oculto)
-- URL: **https://cashlessmot2026.github.io/hasbi/admin** (no hay ningún enlace a ella en el menú)
+- URL: **https://hasbi.online/admin** (no hay ningún enlace a ella en el menú)
 - Clave inicial: `1234` — **cámbiala** en la sección *Clave* del panel.
 - Permite: crear/editar/ocultar/eliminar productos (varias imágenes, descripción, precio, categorías, etiquetas, destacado, sugerido, traducciones), categorías, banners de portada, ubicaciones/sedes (GPS, búsqueda por dirección y mapa), datos del negocio (WhatsApp que recibe pedidos, teléfono, horario) y ver los últimos pedidos.
 - Seguridad: la clave se valida en Supabase (funciones `admin_*`, hash bcrypt en `private.admin_auth`); tras 5 intentos fallidos se bloquea 15 minutos. Sin clave, el público solo puede leer el menú y crear pedidos.
