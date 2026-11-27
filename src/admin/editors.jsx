@@ -169,7 +169,7 @@ export function ProductEditor({ product, categories, products = [], existingIds,
           <summary>Opciones: tamaños, mitad y mitad, adicionales sugeridos</summary>
           <div className="aopts">
             <div className="af wide">
-              <span>Tamaños (opcional) — ej. pizza de 8 y de 6 porciones</span>
+              <span>Tamaños (opcional) — ej. Pequeña · 4 porciones y Mediana · 8 porciones</span>
               <SizesEditor sizes={p.sizes} onChange={(sizes) => setP({ ...p, sizes })} />
             </div>
             <div className="af wide atoggles">
@@ -179,7 +179,7 @@ export function ProductEditor({ product, categories, products = [], existingIds,
               <span>Adicionales sugeridos al elegir este producto (borde de queso, bebidas…)</span>
               <ProductPicker products={products.filter((x) => x.id !== p.id)} categories={categories} value={p.addons}
                 onChange={(addons) => setP({ ...p, addons })} />
-              <small>Si el adicional tiene tamaños con el mismo nombre (ej. 8 porciones), se cobra según el tamaño elegido.</small>
+              <small>Si el adicional tiene tamaños con los mismos nombres que la pizza (ej. Mediana · 8 porciones), se cobra según el tamaño elegido.</small>
             </div>
           </div>
         </details>
@@ -213,14 +213,14 @@ function SizesEditor({ sizes, onChange }) {
     <div className="asizes">
       {sizes.map((x, i) => (
         <div key={i} className="asizes__row">
-          <input value={x.label} onChange={(e) => upd(i, 'label', e.target.value)} placeholder="8 porciones" aria-label="Nombre del tamaño" />
+          <input value={x.label} onChange={(e) => upd(i, 'label', e.target.value)} placeholder="Mediana · 8 porciones" aria-label="Nombre del tamaño" />
           <input value={x.price} onChange={(e) => upd(i, 'price', e.target.value)} inputMode="numeric" placeholder="50000" aria-label="Precio" />
           <small>{toNum(x.price) ? money(toNum(x.price)) : ''}</small>
           <button type="button" className="abtn sm ghost" onClick={() => move(i, -1)} disabled={i === 0} title="Subir">▲</button>
           <button type="button" className="abtn sm ghost" onClick={() => onChange(sizes.filter((_, n) => n !== i))} title="Quitar">✕</button>
         </div>
       ))}
-      <button type="button" className="abtn sm" onClick={() => onChange([...sizes, { id: '', label: sizes.length ? '6 porciones' : '8 porciones', price: '' }])}>＋ Agregar tamaño</button>
+      <button type="button" className="abtn sm" onClick={() => onChange([...sizes, { id: '', label: sizes.length ? 'Mediana · 8 porciones' : 'Pequeña · 4 porciones', price: '' }])}>＋ Agregar tamaño</button>
       {sizes.length > 0 && <small>El primero aparece seleccionado. Usa los mismos nombres en todas las pizzas para combinar mitad y mitad.</small>}
     </div>
   );

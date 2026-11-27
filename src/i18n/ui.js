@@ -386,3 +386,17 @@ const V4 = {
     included: 'включено', side: 'Гарнір', combo_need: 'Оберіть основну страву та гарнір', choose: 'Обрати' },
 };
 for (const [code, v] of Object.entries(V4)) Object.assign(UI[code], v);
+
+// v5: nombres de tamaño de la carta de pizzas y etiqueta "especial"
+const V5 = {
+  es: { size_small: 'Pequeña', size_medium: 'Mediana', size_large: 'Grande', tag_especial: 'especial' },
+  en: { size_small: 'Small', size_medium: 'Medium', size_large: 'Large', tag_especial: 'special' },
+  de: { size_small: 'Klein', size_medium: 'Mittel', size_large: 'Groß', tag_especial: 'Spezial' },
+  'pt-BR': { size_small: 'Pequena', size_medium: 'Média', size_large: 'Grande', tag_especial: 'especial' },
+  it: { size_small: 'Piccola', size_medium: 'Media', size_large: 'Grande', tag_especial: 'speciale' },
+  'ar-LB': { size_small: 'زغيرة', size_medium: 'وسط', size_large: 'كبيرة', tag_especial: 'مميّزة' },
+  ar: { size_small: 'صغيرة', size_medium: 'وسط', size_large: 'كبيرة', tag_especial: 'مميزة' },
+  ru: { size_small: 'Маленькая', size_medium: 'Средняя', size_large: 'Большая', tag_especial: 'фирменная' },
+  uk: { size_small: 'Мала', size_medium: 'Середня', size_large: 'Велика', tag_especial: 'фірмова' },
+};
+for (const [code, v] of Object.entries(V5)) Object.assign(UI[code], v);
