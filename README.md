@@ -27,11 +27,24 @@ Menú digital instalable de **Hasbi – Cocina rápida libanesa**. El cliente ar
 - Seguridad: la clave se valida en Supabase (funciones `admin_*`, hash bcrypt en `private.admin_auth`); tras 5 intentos fallidos se bloquea 15 minutos. Sin clave, el público solo puede leer el menú y crear pedidos.
 - SQL: `supabase/admin.sql` (ejecutar después de `schema.sql`).
 
+## Pizzas, combos y promociones (v4)
+- **Tamaños** por producto (ej. pizza 8 y 6 porciones), cada uno con su precio.
+- **Mitad y mitad**: el cliente elige dos sabores de la misma categoría y paga el más costoso en el tamaño elegido.
+- **Adicionales sugeridos** por producto (borde de queso, bebidas…). Si el adicional tiene tamaños con el mismo nombre, se cobra según el tamaño de la pizza.
+- **Combos** (pestaña *Combos* del admin): producto principal a elegir + un acompañante incluido. Precio = principal + valor extra.
+- **Banners** que abren un combo o un producto.
+- El carrito admite productos sueltos y combos a la vez; WhatsApp y ticket detallan tamaño, sabores y acompañante.
+- Lógica de precios en `src/lib/pricing.js` (pruebas: `npm test`).
+- SQL: `supabase/v4-pizzas-combos.sql` (ejecutar después de `admin.sql`; idempotente). Sin este SQL la app sigue funcionando, solo sin combos.
+
+Foto de la fruta de pan: [“Frites du fruit de l'arbre à pain”](https://commons.wikimedia.org/wiki/File:Frites_du_fruit_de_l%27arbre_%C3%A0_pain.JPG), Aso bolo, CC BY-SA 3.0 (recortada).
+
 ## Desarrollo
 ```bash
 npm install
 npm run dev          # http://localhost:5173/hasbi/
 npm run build
+npm test             # pruebas de precios y carrito
 ```
 
 ## Base de datos

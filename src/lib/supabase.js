@@ -22,18 +22,21 @@ export async function loadMenu() {
     if (cats.error) throw cats.error;
     if (prods.error) throw prods.error;
     if (!cats.data?.length || !prods.data?.length) throw new Error('menú vacío');
-    const [settings, banners, locations] = await withTimeout(Promise.all([
+    const [settings, banners, locations, combos] = await withTimeout(Promise.all([
       supabase.from('settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('banners').select('*').order('sort'),
       supabase.from('locations').select('*').order('sort'),
-    ]), 6000).catch(() => [{}, {}, {}]);
+      // Si la migración v4 aún no se ejecutó, la tabla no existe: el menú funciona sin combos.
+      supabase.from('combos').select('*').order('sort'),
+    ]), 6000).catch(() => [{}, {}, {}, {}]);
     return {
       categories: cats.data, products: prods.data, source: 'supabase',
       settings: settings?.data || null, banners: banners?.data || [], locations: locations?.data || [],
+      combos: combos?.error ? [] : combos?.data || [],
     };
   } catch (err) {
     console.warn('[Hasbi] Usando menú local:', err?.message || err);
-    return { categories: CATEGORIES, products: PRODUCTS, source: 'local', settings: null, banners: [], locations: [] };
+    return { categories: CATEGORIES, products: PRODUCTS, source: 'local', settings: null, banners: [], locations: [], combos: [] };
   }
 }
 

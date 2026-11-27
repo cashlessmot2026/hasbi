@@ -19,7 +19,10 @@ export function buildMessage(order) {
   lines.push(`💳 Pago: ${PAY_LABEL[order.payment_method] || order.payment_method}`);
   if (order.cash_with) lines.push(`💵 Paga con ${money(order.cash_with)} · vuelto ${money(order.cash_with - order.total)}`);
   lines.push('', '*Detalle:*');
-  order.items.forEach((it) => lines.push(`• ${it.qty} x ${it.name} — ${money(it.subtotal)}`));
+  order.items.forEach((it) => {
+    lines.push(`• ${it.qty} x ${it.kind === 'combo' ? '🎁 ' : ''}${it.name} — ${money(it.subtotal)}`);
+    (it.options || []).forEach((o) => lines.push(`   ↳ ${o}`));
+  });
   lines.push('', `💰 *TOTAL: ${money(order.total)}*`);
   if (order.notes) lines.push('', `📝 Notas: ${order.notes}`);
   if (order.ticket_url) lines.push('', `🎟️ Ticket: ${order.ticket_url}`);

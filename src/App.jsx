@@ -12,6 +12,8 @@ import CartView from './components/CartView.jsx';
 import CheckoutView from './components/CheckoutView.jsx';
 import UpsellSheet from './components/UpsellSheet.jsx';
 import TicketModal from './components/TicketModal.jsx';
+import ComboDetail, { comboFrom, comboAvailable } from './components/ComboDetail.jsx';
+import { resolveLines, migrateCart, makeLine, addonPrice, addonSizeId, sizeOf } from './lib/pricing.js';
 import {
   IconHome, IconCart, IconReceipt, IconStar, IconSearch, IconClose, IconInstall, IconWhatsApp, IconGlobe, IconCheck,
 } from './components/Icons.jsx';
@@ -26,18 +28,31 @@ function useStored(key, initial) {
   return [v, setV];
 }
 
-const EMPTY_CUSTOMER = { name: '', phone: '', type: 'domicilio', address: '', notes: '', payment: '', cashWith: '' };
+// Carrito v1 ({ productId: qty }) → v2 (lista de líneas con opciones). Se migra una sola vez.
+function legacyCart() {
+  try {
+    const old = JSON.parse(localStorage.getItem('hasbi.cart') || 'null');
+    localStorage.removeItem('hasbi.cart');
+    if (old && !Array.isArray(old) && typeof old === 'object') return migrateCart(old);
+  } catch {}
+  return [];
+}
+const INITIAL_CART = legacyCart();
+const live = (x) => x && x.active !== false;
+
+const EMPTY_CUSTOMER ={ name: '', phone: '', type: 'domicilio', address: '', notes: '', payment: '', cashWith: '' };
 const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
 
 export default function App() {
-  const { t, tp, tc, lang, setLang, meta } = useI18n();
-  const [menu, setMenu] = useState({ categories: CATEGORIES, products: PRODUCTS, source: 'local', banners: [], locations: [] });
+  const { t, tp, tc, tsize, lang, setLang, meta } = useI18n();
+  const [menu, setMenu] = useState({ categories: CATEGORIES, products: PRODUCTS, source: 'local', banners: [], locations: [], combos: [] });
   const [view, setView] = useState('home'); // home | cart | checkout | orders | favs
   const [cat, setCat] = useState('all');
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [detail, setDetail] = useState(null);
-  const [cart, setCart] = useStored('hasbi.cart', {});            // { productId: qty }
+  const [comboDetail, setComboDetail] = useState(null);
+  const [cart, setCart] = useStored('hasbi.cart.v2', INITIAL_CART); // [{ key, kind, productId|comboId, …, qty }]
   const [favs, setFavs] = useStored('hasbi.favs', []);
   const [history, setHistory] = useStored('hasbi.orders', []);
   const [storedCustomer, setCustomer] = useStored('hasbi.customer', EMPTY_CUSTOMER);
@@ -78,16 +93,21 @@ export default function App() {
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [view]);
   useEffect(() => {
-    document.body.style.overflow = detail || upsell || result || langOpen ? 'hidden' : '';
-  }, [detail, upsell, result, langOpen]);
+    document.body.style.overflow = detail || comboDetail || upsell || result || langOpen ? 'hidden' : '';
+  }, [detail, comboDetail, upsell, result, langOpen]);
 
   const byId = useMemo(() => Object.fromEntries(menu.products.map((p) => [p.id, p])), [menu.products]);
-  const lines = useMemo(
-    () => Object.entries(cart).filter(([id, q]) => byId[id] && q > 0).map(([id, qty]) => ({ product: byId[id], qty })),
-    [cart, byId]
-  );
-  const total = lines.reduce((s, l) => s + l.product.price * l.qty, 0);
-  const count = lines.reduce((s, l) => s + l.qty, 0);
+  const combosById = useMemo(() => Object.fromEntries((menu.combos || []).map((c) => [c.id, c])), [menu.combos]);
+  const combos = useMemo(() => (menu.combos || []).filter((c) => comboAvailable(c, byId)), [menu.combos, byId]);
+  const cartLines = Array.isArray(cart) ? cart : [];
+  // Para mostrar al cliente (traducido) y para el restaurante (español).
+  const lines = useMemo(() => resolveLines(cartLines, byId, combosById, { name: (x) => tp(x).name, L: { side: t('side'), size: tsize } })
+    .map((r) => ({ ...r, img: r.line.kind === 'combo' ? combosById[r.line.comboId]?.image_url : byId[r.line.productId]?.images?.[0] })),
+  [cartLines, byId, combosById, tp, t, tsize]);
+  const total = lines.reduce((s, l) => s + l.price * l.line.qty, 0);
+  const count = lines.reduce((s, l) => s + l.line.qty, 0);
+  const qtyOf = (productId) => cartLines.reduce((s, l) => s + (l.kind === 'product' && l.productId === productId ? l.qty : 0), 0);
+  const comboQty = (comboId) => cartLines.reduce((s, l) => s + (l.kind === 'combo' && l.comboId === comboId ? l.qty : 0), 0);
 
   const flash = (msg) => { setToast(msg); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(null), 1800); };
 
@@ -105,30 +125,60 @@ export default function App() {
     setTimeout(() => { el.remove(); to.classList.remove('bump'); void to.offsetWidth; to.classList.add('bump'); }, 650);
   };
 
-  const add = useCallback((p, fromEl, qty = 1) => {
-    setCart((c) => ({ ...c, [p.id]: (c[p.id] || 0) + qty }));
-    flyToCart(fromEl, imgUrl(p.images[0]));
-    flash(t('added', { name: `${qty > 1 ? qty + ' × ' : ''}${tp(p).name}` }));
-  }, [setCart, t, tp]);
-  const setQty = (id, q) => setCart((c) => { const n = { ...c }; if (q <= 0) delete n[id]; else n[id] = q; return n; });
+  /** Suma líneas al carrito; las que tienen la misma configuración se acumulan. */
+  const addLines = useCallback((newLines, fromEl, img, label) => {
+    setCart((c) => {
+      const next = (Array.isArray(c) ? c : []).map((l) => ({ ...l }));
+      for (const nl of newLines) {
+        const hit = next.find((l) => l.key === nl.key);
+        if (hit) hit.qty += nl.qty; else next.push(nl);
+      }
+      return next;
+    });
+    flyToCart(fromEl, img);
+    if (label) flash(t('added', { name: label }));
+  }, [setCart, t]);
+  /** Producto simple (sin opciones) desde una tarjeta o sugerencia. */
+  const add = useCallback((p, fromEl, qty = 1, sizeId) => {
+    addLines([makeLine({ kind: 'product', productId: p.id, sizeId, qty })], fromEl, imgUrl(p.images?.[0]),
+      `${qty > 1 ? qty + ' × ' : ''}${tp(p).name}`);
+  }, [addLines, tp]);
+  const setQty = (key, q) => setCart((c) => (Array.isArray(c) ? c : [])
+    .map((l) => (l.key === key ? { ...l, qty: q } : l)).filter((l) => l.qty > 0));
   const toggleFav = (id) => setFavs((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
 
   // ---------- catálogo ----------
   const q = query.trim().toLowerCase();
   const filtered = menu.products.filter((p) => {
-    if (cat !== 'all' && !p.categories.includes(cat)) return false;
+    if (cat !== 'all' && cat !== 'combos' && !p.categories.includes(cat)) return false;
     if (!q) return true;
     const tr = tp(p);
     return `${p.name} ${p.description} ${tr.name} ${tr.description}`.toLowerCase().includes(q);
   });
   const featured = menu.products.filter((p) => p.featured);
-  const upsellPool = menu.products.filter((p) => p.upsell);
-  const suggestions = [...upsellPool.filter((p) => !cart[p.id]), ...upsellPool.filter((p) => cart[p.id])].slice(0, 6);
+  const upsellPool = menu.products.filter((p) => p.upsell && live(p));
+  // Sugerencias: primero los adicionales de lo que ya está en el carrito (con el tamaño de esa pizza), luego los "sugeridos".
+  const suggestions = useMemo(() => {
+    const out = [], seen = new Set();
+    const push = (p, sizeId) => {
+      if (!live(p) || seen.has(p.id)) return;
+      seen.add(p.id);
+      const sz = sizeId ?? sizeOf(p)?.id;
+      out.push({ product: p, sizeId: sz, price: addonPrice(p, sz) });
+    };
+    for (const l of cartLines) {
+      if (l.kind !== 'product') continue;
+      for (const id of byId[l.productId]?.addons || []) push(byId[id], addonSizeId(byId[id], l.sizeId));
+    }
+    upsellPool.filter((p) => !qtyOf(p.id)).forEach((p) => push(p));
+    upsellPool.forEach((p) => push(p));
+    return out.slice(0, 6);
+  }, [cartLines, byId, upsellPool]); // eslint-disable-line react-hooks/exhaustive-deps
   const pairingsFor = (p) => upsellPool.filter((x) => x.id !== p.id).slice(0, 5);
 
   // ---------- flujo: carrito → sugerencias → datos de entrega → WhatsApp ----------
   const openUpsell = () => { setUpsellAdded(0); setUpsell(true); };
-  const upsellAdd = (p, el) => { add(p, el); setUpsellAdded((n) => n + 1); };
+  const upsellAdd = (s, el) => { add(s.product, el, 1, s.sizeId); setUpsellAdded((n) => n + 1); };
   const goCheckout = () => { setUpsell(false); setView('checkout'); };
 
   const finalize = async (loc) => {
@@ -155,7 +205,13 @@ export default function App() {
       notes: customer.notes.trim() || null,
       language: lang,
       // Los productos se envían en español: el pedido lo lee el restaurante.
-      items: lines.map(({ product: p, qty }) => ({ id: p.id, name: p.name, price: p.price, qty, subtotal: p.price * qty })),
+      items: resolveLines(cartLines, byId, combosById).map(({ line, price, name, options }) => {
+        const { key, qty, ...config } = line;
+        return {
+          id: line.kind === 'combo' ? line.comboId : line.productId, name, price, qty, subtotal: price * qty,
+          kind: line.kind, options, config,
+        };
+      }),
       total,
       ticket_url: null,
     };
@@ -169,7 +225,7 @@ export default function App() {
       if (win) win.location.href = waUrl; else window.location.href = waUrl;
 
       setHistory((h) => [{ ...order, waUrl, created_at: new Date().toISOString() }, ...h].slice(0, 30));
-      setCart({});
+      setCart([]);
       setCustomer((c) => ({ ...c, notes: '', cashWith: '' }));
       setResult({ blob, waUrl, order });
       setView('orders');
@@ -228,7 +284,8 @@ export default function App() {
                   <p>{lang === 'es' ? BUSINESS.tagline : t('tagline')}</p>
                 </div>
                 {menu.banners?.length
-                  ? <Banners items={menu.banners} onOpen={(id) => byId[id] && setDetail(byId[id])} />
+                  ? <Banners items={menu.banners} canOpen={(b) => !!(combosById[b.combo_id] || byId[b.product_id])}
+                      onOpen={(b) => (combosById[b.combo_id] ? setComboDetail(combosById[b.combo_id]) : byId[b.product_id] && setDetail(byId[b.product_id]))} />
                   : <Hero items={featured} onOpen={setDetail} />}
               </>
             )}
@@ -236,6 +293,9 @@ export default function App() {
             <h2 className="section-title">{t('categories')}</h2>
             <nav className="chips" aria-label={t('categories')}>
               <button className={cat === 'all' ? 'on' : ''} onClick={() => setCat('all')}>{t('all')}</button>
+              {combos.length > 0 && (
+                <button className={cat === 'combos' ? 'on' : ''} onClick={() => setCat('combos')}><span>🎁</span> {t('combos')}</button>
+              )}
               {menu.categories.map((c) => (
                 <button key={c.id} className={cat === c.id ? 'on' : ''} onClick={() => setCat(c.id)}>
                   <span>{c.emoji}</span> {tc(c)}
@@ -249,13 +309,25 @@ export default function App() {
                 <div className="hscroll">
                   {featured.map((p) => (
                     <ProductCard key={p.id} variant="h" product={p} onOpen={setDetail} onAdd={add}
-                      fav={favs.includes(p.id)} onFav={toggleFav} inCart={cart[p.id]} />
+                      fav={favs.includes(p.id)} onFav={toggleFav} inCart={qtyOf(p.id)} />
                   ))}
                 </div>
               </>
             )}
 
-            {cat === 'all' && !q ? (
+            {(cat === 'all' || cat === 'combos') && !q && combos.length > 0 && (
+              <section className="cat-section">
+                <h2 className="section-title"><span>🎁 {t('combos')}</span></h2>
+                <div className="grid">
+                  {combos.map((c) => (
+                    <ProductCard key={c.id} product={{ ...c, images: c.image_url ? [c.image_url] : [] }} combo={{ from: comboFrom(c, byId) }}
+                      onOpen={() => setComboDetail(c)} inCart={comboQty(c.id)} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {cat === 'combos' && !q ? null : cat === 'all' && !q ? (
               menu.categories.map((c) => {
                 const list = menu.products.filter((p) => p.categories.includes(c.id));
                 if (!list.length) return null;
@@ -268,7 +340,7 @@ export default function App() {
                     <div className="grid">
                       {list.map((p) => (
                         <ProductCard key={p.id} product={p} onOpen={setDetail} onAdd={add}
-                          fav={favs.includes(p.id)} onFav={toggleFav} inCart={cart[p.id]} />
+                          fav={favs.includes(p.id)} onFav={toggleFav} inCart={qtyOf(p.id)} />
                       ))}
                     </div>
                   </section>
@@ -281,7 +353,7 @@ export default function App() {
                   <div className="grid">
                     {filtered.map((p) => (
                       <ProductCard key={p.id} product={p} onOpen={setDetail} onAdd={add}
-                        fav={favs.includes(p.id)} onFav={toggleFav} inCart={cart[p.id]} />
+                        fav={favs.includes(p.id)} onFav={toggleFav} inCart={qtyOf(p.id)} />
                     ))}
                   </div>
                 ) : <p className="muted pad">{t('noResults', { q: query })}</p>}
@@ -335,7 +407,7 @@ export default function App() {
             {favs.filter((id) => byId[id]).length ? (
               <div className="grid">
                 {favs.filter((id) => byId[id]).map((id) => (
-                  <ProductCard key={id} product={byId[id]} onOpen={setDetail} onAdd={add} fav onFav={toggleFav} inCart={cart[id]} />
+                  <ProductCard key={id} product={byId[id]} onOpen={setDetail} onAdd={add} fav onFav={toggleFav} inCart={qtyOf(id)} />
                 ))}
               </div>
             ) : (
@@ -354,13 +426,14 @@ export default function App() {
                 {history.map((o) => (
                   <li key={o.order_code} className="order">
                     <div className="order__head"><b dir="ltr">{o.order_code}</b><span className="muted">{o.date_label}</span></div>
-                    <p className="muted">{o.items.map((i) => `${i.qty}× ${byId[i.id] ? tp(byId[i.id]).name : i.name}`).join(' · ')}</p>
+                    <p className="muted">{o.items.map((i) => `${i.qty}× ${!i.kind && byId[i.id] ? tp(byId[i.id]).name : i.name}`).join(' · ')}</p>
                     <div className="order__foot">
                       <strong className="price">{money(o.total)}</strong>
                       <div className="order__btns">
                         <button className="btn-soft sm" onClick={() => {
-                          const next = {}; o.items.forEach((i) => { if (byId[i.id]) next[i.id] = i.qty; });
-                          setCart(next); setView('cart');
+                          // Pedidos nuevos guardan su configuración; los antiguos se repiten como producto simple.
+                          const next = o.items.map((i) => makeLine(i.config ? { ...i.config, qty: i.qty } : { kind: 'product', productId: i.id, qty: i.qty }));
+                          setCart(resolveLines(next, byId, combosById).map((r) => r.line)); setView('cart');
                         }}>{t('repeat')}</button>
                         <a className="btn-soft sm wa" href={o.waUrl} target="_blank" rel="noopener noreferrer"><IconWhatsApp width={16} /> {t('resend')}</a>
                       </div>
@@ -401,11 +474,14 @@ export default function App() {
       )}
 
       {detail && (
-        <ProductDetail product={detail} fav={favs.includes(detail.id)} onFav={toggleFav} onAdd={add}
+        <ProductDetail product={detail} byId={byId} products={menu.products} fav={favs.includes(detail.id)} onFav={toggleFav} onAddLines={addLines}
           onClose={() => setDetail(null)} pairings={pairingsFor(detail)} onOpen={(p) => setDetail(byId[p.id] || p)} />
       )}
+      {comboDetail && (
+        <ComboDetail combo={comboDetail} byId={byId} onAddLines={addLines} onClose={() => setComboDetail(null)} />
+      )}
       {upsell && (
-        <UpsellSheet suggestions={suggestions} cartQty={(id) => cart[id] || 0} added={upsellAdded}
+        <UpsellSheet suggestions={suggestions} cartQty={qtyOf} added={upsellAdded}
           onAdd={upsellAdd} onContinue={goCheckout} onClose={() => setUpsell(false)} />
       )}
       {langOpen && (
@@ -434,7 +510,7 @@ export default function App() {
 }
 
 // ---------- Banners configurables desde /admin ----------
-function Banners({ items, onOpen }) {
+function Banners({ items, onOpen, canOpen }) {
   const [i, setI] = useState(0);
   const ref = useMotion({ max: 4 });
   const touch = useRef(null);
@@ -445,8 +521,8 @@ function Banners({ items, onOpen }) {
   }, [items.length]);
   const b = items[i % items.length];
   return (
-    <div ref={ref} className={`banner motion ${b.product_id ? 'clickable' : ''}`}
-      onClick={() => b.product_id && onOpen(b.product_id)}
+    <div ref={ref} className={`banner motion ${canOpen(b) ? 'clickable' : ''}`}
+      onClick={() => canOpen(b) && onOpen(b)}
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         const dx = e.changedTouches[0].clientX - (touch.current ?? 0);

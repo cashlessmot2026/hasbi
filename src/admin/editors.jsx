@@ -99,12 +99,14 @@ const Footer = ({ busy, err, onClose, label = 'Guardar' }) => (
 );
 
 // ---------- Producto ----------
-export function ProductEditor({ product, categories, existingIds, onSaved, onClose }) {
+export function ProductEditor({ product, categories, products = [], existingIds, onSaved, onClose }) {
   const isNew = !product;
-  const [p, setP] = useState(() => product ? { ...product, tagsText: (product.tags || []).join(', ') } : {
-    id: '', name: '', description: '', price: '', categories: [], images: [], tags: [], tagsText: '',
-    featured: false, upsell: false, active: true, sort: 0, i18n: {},
-  });
+  const [p, setP] = useState(() => product
+    ? { half_half: false, ...product, sizes: product.sizes || [], addons: product.addons || [], tagsText: (product.tags || []).join(', ') }
+    : {
+      id: '', name: '', description: '', price: '', categories: [], images: [], tags: [], tagsText: '',
+      featured: false, upsell: false, active: true, sort: 0, i18n: {}, sizes: [], half_half: false, addons: [],
+    });
   const s = useSaver(onSaved);
   const set = (k) => (e) => setP({ ...p, [k]: e?.target ? e.target.value : e });
   const toggleCat = (id) => setP({ ...p, categories: p.categories.includes(id) ? p.categories.filter((c) => c !== id) : [...p.categories, id] });
@@ -112,7 +114,10 @@ export function ProductEditor({ product, categories, existingIds, onSaved, onClo
 
   const submit = (e) => {
     e.preventDefault();
-    const price = Number(String(p.price).replace(/\D/g, ''));
+    const sizes = cleanSizes(p.sizes);
+    if (p.sizes.length && sizes.length !== p.sizes.length) return s.setErr('Cada tamaño necesita nombre y precio');
+    // Con tamaños, el precio base es el menor (se muestra como "desde").
+    const price = sizes.length ? Math.min(...sizes.map((x) => x.price)) : Number(String(p.price).replace(/\D/g, ''));
     if (!p.name.trim()) return s.setErr('Escribe el nombre');
     if (!price) return s.setErr('Escribe el precio');
     if (!p.categories.length) return s.setErr('Elige al menos una categoría');
@@ -121,7 +126,8 @@ export function ProductEditor({ product, categories, existingIds, onSaved, onClo
     const { tagsText, ...rest } = p;
     const i18n = Object.fromEntries(Object.entries(p.i18n || {}).filter(([, v]) => v?.name || v?.description));
     s.run('products', {
-      ...rest, id, price, name: p.name.trim(), description: p.description.trim(), i18n,
+      ...rest, id, price, sizes, name: p.name.trim(), description: p.description.trim(), i18n,
+      addons: p.addons.filter((a) => a !== id),
       tags: tagsText.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean), sort: Number(p.sort) || 0,
     });
   };
@@ -133,9 +139,15 @@ export function ProductEditor({ product, categories, existingIds, onSaved, onClo
           <ImageManager images={p.images} onChange={(images) => setP({ ...p, images })} folder="products" />
         </Field>
         <Field label="Nombre *"><input value={p.name} onChange={set('name')} placeholder="Shawarma de pollo" /></Field>
-        <Field label="Precio (COP) *" hint={p.price ? money(Number(String(p.price).replace(/\D/g, ''))) : ''}>
-          <input value={p.price} onChange={set('price')} inputMode="numeric" placeholder="33000" />
-        </Field>
+        {p.sizes.length ? (
+          <Field label="Precio (COP)" hint="Se toma del tamaño más económico (se muestra como “desde”)">
+            <input value={cleanSizes(p.sizes).length ? money(Math.min(...cleanSizes(p.sizes).map((x) => x.price))) : '—'} disabled />
+          </Field>
+        ) : (
+          <Field label="Precio (COP) *" hint={p.price ? money(Number(String(p.price).replace(/\D/g, ''))) : ''}>
+            <input value={p.price} onChange={set('price')} inputMode="numeric" placeholder="33000" />
+          </Field>
+        )}
         <Field label="Descripción" wide><textarea rows={3} value={p.description || ''} onChange={set('description')} placeholder="Ingredientes, porción…" /></Field>
         <Field label="Categorías *" wide>
           <div className="achips">
@@ -153,6 +165,24 @@ export function ProductEditor({ product, categories, existingIds, onSaved, onClo
           <Toggle checked={p.featured} onChange={set('featured')} label="Destacado / popular" />
           <Toggle checked={p.upsell} onChange={set('upsell')} label="Sugerir antes de finalizar" />
         </div>
+        <details className="af wide atr" open={p.sizes.length > 0 || p.half_half || p.addons.length > 0}>
+          <summary>Opciones: tamaños, mitad y mitad, adicionales sugeridos</summary>
+          <div className="aopts">
+            <div className="af wide">
+              <span>Tamaños (opcional) — ej. pizza de 8 y de 6 porciones</span>
+              <SizesEditor sizes={p.sizes} onChange={(sizes) => setP({ ...p, sizes })} />
+            </div>
+            <div className="af wide atoggles">
+              <Toggle checked={p.half_half} onChange={set('half_half')} label="Permite mitad y mitad (cobra el sabor más costoso)" />
+            </div>
+            <div className="af wide">
+              <span>Adicionales sugeridos al elegir este producto (borde de queso, bebidas…)</span>
+              <ProductPicker products={products.filter((x) => x.id !== p.id)} categories={categories} value={p.addons}
+                onChange={(addons) => setP({ ...p, addons })} />
+              <small>Si el adicional tiene tamaños con el mismo nombre (ej. 8 porciones), se cobra según el tamaño elegido.</small>
+            </div>
+          </div>
+        </details>
         <details className="af wide atr">
           <summary>Traducciones (opcional) — si se dejan vacías se usan las traducciones incluidas o el español</summary>
           {LANGS.filter((l) => l.code !== 'es').map((l) => (
@@ -160,6 +190,119 @@ export function ProductEditor({ product, categories, existingIds, onSaved, onClo
               <b>{l.flag} {l.sub || l.label}</b>
               <input value={p.i18n?.[l.code]?.name || ''} onChange={(e) => setTr(l.code, 'name', e.target.value)} placeholder="Nombre" />
               <input value={p.i18n?.[l.code]?.description || ''} onChange={(e) => setTr(l.code, 'description', e.target.value)} placeholder="Descripción" />
+            </div>
+          ))}
+        </details>
+      </form>
+    </Modal>
+  );
+}
+
+// ---------- Opciones de producto ----------
+const toNum = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
+const cleanSizes = (sizes) => (sizes || [])
+  .map((x) => ({ id: String(x.id || '').trim(), label: String(x.label || '').trim(), price: toNum(x.price) }))
+  .filter((x) => x.label && x.price > 0)
+  // El id se deriva del número del nombre ("8 porciones" → "8") para que coincida entre pizzas y adicionales.
+  .map((x) => ({ ...x, id: x.id || x.label.match(/\d+/)?.[0] || slugify(x.label) }));
+
+function SizesEditor({ sizes, onChange }) {
+  const upd = (i, k, v) => onChange(sizes.map((x, n) => (n === i ? { ...x, [k]: v, ...(k === 'label' ? { id: '' } : {}) } : x)));
+  const move = (i, d) => { const a = [...sizes]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; onChange(a); };
+  return (
+    <div className="asizes">
+      {sizes.map((x, i) => (
+        <div key={i} className="asizes__row">
+          <input value={x.label} onChange={(e) => upd(i, 'label', e.target.value)} placeholder="8 porciones" aria-label="Nombre del tamaño" />
+          <input value={x.price} onChange={(e) => upd(i, 'price', e.target.value)} inputMode="numeric" placeholder="50000" aria-label="Precio" />
+          <small>{toNum(x.price) ? money(toNum(x.price)) : ''}</small>
+          <button type="button" className="abtn sm ghost" onClick={() => move(i, -1)} disabled={i === 0} title="Subir">▲</button>
+          <button type="button" className="abtn sm ghost" onClick={() => onChange(sizes.filter((_, n) => n !== i))} title="Quitar">✕</button>
+        </div>
+      ))}
+      <button type="button" className="abtn sm" onClick={() => onChange([...sizes, { id: '', label: sizes.length ? '6 porciones' : '8 porciones', price: '' }])}>＋ Agregar tamaño</button>
+      {sizes.length > 0 && <small>El primero aparece seleccionado. Usa los mismos nombres en todas las pizzas para combinar mitad y mitad.</small>}
+    </div>
+  );
+}
+
+/** Selector múltiple de productos, filtrable por categoría. Conserva el orden de selección. */
+function ProductPicker({ products, categories, value, onChange, groupAll }) {
+  const [cat, setCat] = useState('');
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const list = products.filter((p) => !cat || p.categories.includes(cat));
+  const allIn = list.length > 0 && list.every((p) => value.includes(p.id));
+  const toggleAll = () => onChange(allIn
+    ? value.filter((id) => !list.some((p) => p.id === id))
+    : [...value, ...list.map((p) => p.id).filter((id) => !value.includes(id))]);
+  return (
+    <div className="apicker">
+      <div className="arow">
+        <select value={cat} onChange={(e) => setCat(e.target.value)}>
+          <option value="">Todas las categorías</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
+        </select>
+        {groupAll && cat && <button type="button" className="abtn sm" onClick={toggleAll}>{allIn ? 'Quitar todos' : 'Elegir todos'}</button>}
+        <small>{value.length} elegido(s)</small>
+      </div>
+      <div className="achips">
+        {list.map((p) => (
+          <button type="button" key={p.id} className={value.includes(p.id) ? 'on' : ''} onClick={() => toggle(p.id)}>
+            {value.includes(p.id) && <b>{value.indexOf(p.id) + 1}. </b>}{p.name} · {money(p.price)}{p.active === false && ' (oculto)'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Combo ----------
+export function ComboEditor({ combo, products, categories, onSaved, onClose }) {
+  const [c, setC] = useState(combo || { name: '', description: '', image_url: '', extra_price: '', main_products: [], sides: [], active: true, sort: 0, i18n: {} });
+  const s = useSaver(onSaved);
+  const set = (k) => (e) => setC({ ...c, [k]: e?.target ? e.target.value : e });
+  const setTr = (lang, k, v) => setC({ ...c, i18n: { ...c.i18n, [lang]: { ...(c.i18n?.[lang] || {}), [k]: v } } });
+  const extra = toNum(c.extra_price);
+  const byId = Object.fromEntries(products.map((p) => [p.id, p]));
+  const cheapest = c.main_products.map((id) => byId[id]).filter(Boolean).map((p) => Number(p.price) || 0);
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!c.name.trim()) return s.setErr('Escribe el nombre del combo');
+    if (!c.main_products.length) return s.setErr('Elige al menos un producto principal');
+    if (!c.sides.length) return s.setErr('Elige al menos un acompañante');
+    const i18n = Object.fromEntries(Object.entries(c.i18n || {}).filter(([, v]) => v?.name || v?.description));
+    s.run('combos', { ...c, name: c.name.trim(), description: (c.description || '').trim(), extra_price: extra, sort: Number(c.sort) || 0, i18n });
+  };
+
+  return (
+    <Modal title={combo ? `Editar · ${combo.name}` : 'Nuevo combo'} onClose={onClose} footer={<Footer {...s} onClose={onClose} />}>
+      <form id="aform" onSubmit={submit} className="agrid">
+        <Field label="Imagen del combo" wide>
+          <ImageManager single images={c.image_url ? [c.image_url] : []} onChange={([u]) => setC({ ...c, image_url: u || '' })} folder="combos" />
+        </Field>
+        <Field label="Nombre *"><input value={c.name} onChange={set('name')} placeholder="Combo Shawarma" /></Field>
+        <Field label="Valor extra (COP)" hint={`Se suma al precio del principal${cheapest.length ? ` · desde ${money(Math.min(...cheapest) + extra)}` : ''}`}>
+          <input value={c.extra_price} onChange={set('extra_price')} inputMode="numeric" placeholder="8000" />
+        </Field>
+        <Field label="Descripción" wide><textarea rows={2} value={c.description || ''} onChange={set('description')} placeholder="Tu sándwich favorito con papas o fruta de pan" /></Field>
+        <div className="af wide">
+          <span>1. Productos principales * (el cliente elige uno)</span>
+          <ProductPicker groupAll products={products} categories={categories} value={c.main_products} onChange={(main_products) => setC({ ...c, main_products })} />
+        </div>
+        <div className="af wide">
+          <span>2. Acompañantes * (el cliente elige uno, incluido en el precio)</span>
+          <ProductPicker products={products} categories={categories} value={c.sides} onChange={(sides) => setC({ ...c, sides })} />
+        </div>
+        <Field label="Orden"><input type="number" value={c.sort} onChange={set('sort')} /></Field>
+        <div className="af atoggles"><Toggle checked={c.active} onChange={set('active')} label="Visible en el menú" /></div>
+        <details className="af wide atr">
+          <summary>Traducciones (opcional)</summary>
+          {LANGS.filter((l) => l.code !== 'es').map((l) => (
+            <div key={l.code} className="atr__row" dir={l.rtl ? 'rtl' : 'ltr'}>
+              <b>{l.flag} {l.sub || l.label}</b>
+              <input value={c.i18n?.[l.code]?.name || ''} onChange={(e) => setTr(l.code, 'name', e.target.value)} placeholder="Nombre" />
+              <input value={c.i18n?.[l.code]?.description || ''} onChange={(e) => setTr(l.code, 'description', e.target.value)} placeholder="Descripción" />
             </div>
           ))}
         </details>
@@ -193,13 +336,14 @@ export function CategoryEditor({ category, existingIds, onSaved, onClose }) {
 }
 
 // ---------- Banner ----------
-export function BannerEditor({ banner, products, onSaved, onClose }) {
-  const [b, setB] = useState(banner || { title: '', subtitle: '', image_url: '', product_id: '', active: true, sort: 0 });
+export function BannerEditor({ banner, products, combos = [], onSaved, onClose }) {
+  const [b, setB] = useState(banner || { title: '', subtitle: '', image_url: '', product_id: '', combo_id: '', active: true, sort: 0 });
   const s = useSaver(onSaved);
+  const target = b.combo_id ? `c:${b.combo_id}` : b.product_id ? `p:${b.product_id}` : '';
   const submit = (e) => {
     e.preventDefault();
     if (!b.image_url) return s.setErr('Sube una imagen para el banner');
-    s.run('banners', { ...b, product_id: b.product_id || null, sort: Number(b.sort) || 0 });
+    s.run('banners', { ...b, product_id: b.product_id || null, combo_id: b.combo_id || null, sort: Number(b.sort) || 0 });
   };
   return (
     <Modal title={banner ? 'Editar banner' : 'Nuevo banner'} onClose={onClose} footer={<Footer {...s} onClose={onClose} />}>
@@ -209,10 +353,16 @@ export function BannerEditor({ banner, products, onSaved, onClose }) {
         </Field>
         <Field label="Título"><input value={b.title || ''} onChange={(e) => setB({ ...b, title: e.target.value })} placeholder="¡Nuevo! Bowl de cheddar" /></Field>
         <Field label="Subtítulo"><input value={b.subtitle || ''} onChange={(e) => setB({ ...b, subtitle: e.target.value })} placeholder="Solo esta semana" /></Field>
-        <Field label="Al tocar, abrir producto">
-          <select value={b.product_id || ''} onChange={(e) => setB({ ...b, product_id: e.target.value })}>
-            <option value="">— Ninguno —</option>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <Field label="Al tocar, abrir" hint="Un combo o un producto (promociones)">
+          <select value={target} onChange={(e) => {
+            const v = e.target.value;
+            setB({ ...b, combo_id: v.startsWith('c:') ? v.slice(2) : '', product_id: v.startsWith('p:') ? v.slice(2) : '' });
+          }}>
+            <option value="">— Nada —</option>
+            {combos.length > 0 && (
+              <optgroup label="🎁 Combos">{combos.map((c) => <option key={c.id} value={`c:${c.id}`}>{c.name}</option>)}</optgroup>
+            )}
+            <optgroup label="Productos">{products.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}</optgroup>
           </select>
         </Field>
         <Field label="Orden"><input type="number" value={b.sort} onChange={(e) => setB({ ...b, sort: e.target.value })} /></Field>

@@ -2,7 +2,10 @@ import { money, imgUrl } from '../lib/format.js';
 import { useI18n } from '../i18n/index.jsx';
 import { IconPlus } from './Icons.jsx';
 
-/** Paso 2: sugiere agregar algo más. El cliente puede rechazar con "No, gracias". */
+/**
+ * Paso 2: sugiere agregar algo más. El cliente puede rechazar con "No, gracias".
+ * `suggestions`: [{ product, sizeId?, price }] (los adicionales de lo que hay en el carrito van primero).
+ */
 export default function UpsellSheet({ suggestions, cartQty, added, onAdd, onContinue, onClose }) {
   const { t, tp } = useI18n();
   return (
@@ -12,15 +15,15 @@ export default function UpsellSheet({ suggestions, cartQty, added, onAdd, onCont
         <h2>{t('up_title')}</h2>
         <p className="muted">{t('up_text')}</p>
         <div className="upsell-grid">
-          {suggestions.map((raw) => {
-            const p = tp(raw);
+          {suggestions.map((s) => {
+            const p = tp(s.product);
             const q = cartQty(p.id);
             return (
-              <button key={p.id} className={`upsell ${q ? 'added' : ''}`} onClick={(e) => onAdd(raw, e.currentTarget)}>
-                <img src={imgUrl(p.images[0])} alt="" loading="lazy" />
+              <button key={`${p.id}|${s.sizeId || ''}`} className={`upsell ${q ? 'added' : ''}`} onClick={(e) => onAdd(s, e.currentTarget)}>
+                <img src={imgUrl(p.images?.[0])} alt="" loading="lazy" />
                 <span className="upsell__name">{p.name}</span>
                 <span className="upsell__foot">
-                  <b>{money(p.price)}</b>
+                  <b>{money(s.price)}</b>
                   <i>{q ? `×${q}` : <IconPlus width={14} height={14} />}</i>
                 </span>
               </button>

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { imgUrl, money } from '../lib/format.js';
 import { login, loadAll, save, remove, changePassword, getPass, setPass } from './api.js';
-import { ProductEditor, CategoryEditor, BannerEditor, LocationEditor, MapPreview, Field } from './editors.jsx';
+import { ProductEditor, CategoryEditor, BannerEditor, LocationEditor, ComboEditor, MapPreview, Field } from './editors.jsx';
+import { minPrice } from '../lib/pricing.js';
 import './admin.css';
 
 const TABS = [
   { id: 'products', label: 'Productos', icon: '🍽️' },
   { id: 'categories', label: 'Categorías', icon: '🗂️' },
+  { id: 'combos', label: 'Combos', icon: '🎁' },
   { id: 'banners', label: 'Banners', icon: '🖼️' },
   { id: 'locations', label: 'Ubicaciones', icon: '📍' },
   { id: 'settings', label: 'Negocio', icon: '🏪' },
@@ -86,6 +88,7 @@ function Panel({ onLogout }) {
             <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
               <span>{t.icon}</span>{t.label}
               {t.id === 'products' && <i>{data.products.length}</i>}
+              {t.id === 'combos' && data.combos && <i>{data.combos.length}</i>}
               {t.id === 'orders' && <i>{data.orders.length}</i>}
             </button>
           ))}
@@ -113,8 +116,10 @@ function Panel({ onLogout }) {
                 <Row key={p.id} faded={!p.active}
                   img={p.images?.[0]} title={p.name}
                   meta={<>{p.categories.map(catName).join(' · ')} · {p.images?.length || 0} foto(s)
-                    {p.featured && <em className="atag">Destacado</em>}{p.upsell && <em className="atag">Sugerido</em>}{!p.active && <em className="atag off">Oculto</em>}</>}
-                  right={<b className="aprice">{money(p.price)}</b>}
+                    {p.featured && <em className="atag">Destacado</em>}{p.upsell && <em className="atag">Sugerido</em>}
+                    {p.sizes?.length > 0 && <em className="atag">{p.sizes.length} tamaños</em>}{p.half_half && <em className="atag">½ y ½</em>}
+                    {p.addons?.length > 0 && <em className="atag">{p.addons.length} adicionales</em>}{!p.active && <em className="atag off">Oculto</em>}</>}
+                  right={<b className="aprice">{p.sizes?.length ? <><small>desde </small>{money(minPrice(p))}</> : money(p.price)}</b>}
                   onEdit={() => setEdit({ type: 'product', item: p })}
                   onToggle={() => quick('products', { ...p, active: !p.active }, p.active ? 'Producto oculto' : 'Producto visible')}
                   active={p.active}
@@ -140,6 +145,30 @@ function Panel({ onLogout }) {
           </section>
         )}
 
+        {tab === 'combos' && (
+          <section>
+            <Head title="Combos" sub="Un producto principal + un acompañante incluido. Precio = principal + valor extra."
+              action={data.combos && <button className="abtn primary" onClick={() => setEdit({ type: 'combo' })}>＋ Nuevo combo</button>} />
+            {!data.combos ? (
+              <p className="aerr">Falta activar los combos en la base de datos: ejecuta <b>supabase/v4-pizzas-combos.sql</b> en el SQL Editor de Supabase y recarga.</p>
+            ) : (
+              <div className="alist">
+                {data.combos.map((c) => (
+                  <Row key={c.id} faded={!c.active} img={c.image_url} emoji="🎁" title={c.name}
+                    meta={<>{c.main_products.length} principal(es): {c.main_products.map((id) => data.products.find((p) => p.id === id)?.name || id).join(', ')}
+                      {' · '}Acompañante: {c.sides.map((id) => data.products.find((p) => p.id === id)?.name || id).join(' o ')}
+                      {!c.active && <em className="atag off">Oculto</em>}</>}
+                    right={<b className="aprice">+{money(c.extra_price)}</b>}
+                    onEdit={() => setEdit({ type: 'combo', item: c })} active={c.active}
+                    onToggle={() => quick('combos', { ...c, active: !c.active }, c.active ? 'Combo oculto' : 'Combo visible')}
+                    onDelete={() => del('combos', c.id)} />
+                ))}
+                {!data.combos.length && <p className="aempty">Aún no hay combos. Crea el primero.</p>}
+              </div>
+            )}
+          </section>
+        )}
+
         {tab === 'banners' && (
           <section>
             <Head title="Banners" sub="Se muestran en la parte superior del menú. Si no hay banners, se muestran los productos destacados."
@@ -149,7 +178,8 @@ function Panel({ onLogout }) {
                 <article key={b.id} className={`abanner ${b.active ? '' : 'faded'}`}>
                   <img src={imgUrl(b.image_url)} alt="" />
                   <div><b>{b.title || 'Sin título'}</b><small>{b.subtitle}</small>
-                    {b.product_id && <small>→ {data.products.find((p) => p.id === b.product_id)?.name}</small>}</div>
+                    {b.combo_id ? <small>→ 🎁 {data.combos?.find((c) => c.id === b.combo_id)?.name}</small>
+                      : b.product_id && <small>→ {data.products.find((p) => p.id === b.product_id)?.name}</small>}</div>
                   <Actions active={b.active} onEdit={() => setEdit({ type: 'banner', item: b })}
                     onToggle={() => quick('banners', { ...b, active: !b.active }, 'Actualizado')} onDelete={() => del('banners', b.id)} />
                 </article>
@@ -192,7 +222,11 @@ function Panel({ onLogout }) {
                   <header><b>{o.order_code}</b><span>{new Date(o.created_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}</span></header>
                   <p><b>{o.customer_name}</b> · {o.customer_phone || '—'} · {o.order_type}{o.payment_method && ` · ${PAY[o.payment_method] || o.payment_method}`}{o.language && o.language !== 'es' && ` · 🌐 ${o.language}`}</p>
                   {o.address && <p className="amuted">{o.address}</p>}
-                  <p className="amuted">{(o.items || []).map((i) => `${i.qty}× ${i.name}`).join(' · ')}</p>
+                  <ul className="aitems">
+                    {(o.items || []).map((i, n) => (
+                      <li key={n}>{i.qty}× {i.kind === 'combo' && '🎁 '}{i.name}{i.options?.length > 0 && <small> — {i.options.join(' · ')}</small>}</li>
+                    ))}
+                  </ul>
                   <footer>
                     <b className="aprice">{money(o.total)}</b>
                     <div className="arow">
@@ -211,9 +245,10 @@ function Panel({ onLogout }) {
         {tab === 'security' && <Security onDone={(m) => flash(m)} />}
       </main>
 
-      {edit?.type === 'product' && <ProductEditor product={edit.item} categories={data.categories} existingIds={data.products.map((p) => p.id)} onSaved={() => saved()} onClose={() => setEdit(null)} />}
+      {edit?.type === 'product' && <ProductEditor product={edit.item} categories={data.categories} products={data.products} existingIds={data.products.map((p) => p.id)} onSaved={() => saved()} onClose={() => setEdit(null)} />}
+      {edit?.type === 'combo' && <ComboEditor combo={edit.item} categories={data.categories} products={data.products} onSaved={() => saved()} onClose={() => setEdit(null)} />}
       {edit?.type === 'category' && <CategoryEditor category={edit.item} existingIds={data.categories.map((c) => c.id)} onSaved={() => saved()} onClose={() => setEdit(null)} />}
-      {edit?.type === 'banner' && <BannerEditor banner={edit.item} products={data.products} onSaved={() => saved()} onClose={() => setEdit(null)} />}
+      {edit?.type === 'banner' && <BannerEditor banner={edit.item} products={data.products} combos={data.combos || []} onSaved={() => saved()} onClose={() => setEdit(null)} />}
       {edit?.type === 'location' && <LocationEditor location={edit.item} onSaved={() => saved()} onClose={() => setEdit(null)} />}
       {toast && <div className="atoast">{toast}</div>}
     </div>

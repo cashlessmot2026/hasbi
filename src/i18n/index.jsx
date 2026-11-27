@@ -58,7 +58,14 @@ export function I18nProvider({ children }) {
     return c.i18n?.[lang] || MENU_I18N[lang]?.cats?.[c.id] || c.name;
   }, [lang]);
 
-  const value = useMemo(() => ({ lang, setLang, t, tp, tc, rtl: !!meta.rtl, meta }), [lang, t, tp, tc, meta]);
+  // Etiqueta de tamaño: "8 porciones" se traduce; cualquier otra se muestra tal cual la escribió el admin.
+  const tsize = useCallback((s) => {
+    if (!s) return '';
+    const m = /^\s*(\d+)\s*porciones?\s*$/i.exec(s.label || '');
+    return m && lang !== 'es' ? t('portions', { n: m[1] }) : s.label;
+  }, [lang, t]);
+
+  const value = useMemo(() => ({ lang, setLang, t, tp, tc, tsize, rtl: !!meta.rtl, meta }), [lang, t, tp, tc, tsize, meta]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

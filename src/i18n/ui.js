@@ -354,3 +354,35 @@ export const UI = {
     makeOrder: 'Зробити замовлення', repeat: 'Повторити', resend: 'Надіслати знову', ourLocations: 'Наші адреси', directions: 'Як дістатися', call: 'Зателефонувати', language: 'Мова',
   },
 };
+
+// v4: tamaños, mitad y mitad, adicionales y combos
+const V4 = {
+  es: { size: 'Tamaño', portions: '{n} porciones', halfHalf: 'Mitad y mitad', halfPick: 'Elige el otro sabor', halfNote: 'Pagas el valor del sabor más costoso',
+    addonsTitle: 'Agrégale', combos: 'Combos', combo: 'Combo', combo_main: 'Elige tu principal', combo_side: 'Elige tu acompañante',
+    included: 'incluido', side: 'Acompañante', combo_need: 'Elige principal y acompañante', choose: 'Elegir' },
+  en: { size: 'Size', portions: '{n} slices', halfHalf: 'Half & half', halfPick: 'Choose the other flavor', halfNote: 'You pay the price of the more expensive flavor',
+    addonsTitle: 'Add extras', combos: 'Combos', combo: 'Combo', combo_main: 'Choose your main', combo_side: 'Choose your side',
+    included: 'included', side: 'Side', combo_need: 'Choose a main and a side', choose: 'Choose' },
+  de: { size: 'Größe', portions: '{n} Stücke', halfHalf: 'Halb und halb', halfPick: 'Wähle die zweite Sorte', halfNote: 'Du zahlst den Preis der teureren Sorte',
+    addonsTitle: 'Extras dazu', combos: 'Menüs', combo: 'Menü', combo_main: 'Wähle dein Hauptgericht', combo_side: 'Wähle deine Beilage',
+    included: 'inklusive', side: 'Beilage', combo_need: 'Wähle Hauptgericht und Beilage', choose: 'Wählen' },
+  'pt-BR': { size: 'Tamanho', portions: '{n} fatias', halfHalf: 'Meio a meio', halfPick: 'Escolha o outro sabor', halfNote: 'Você paga o valor do sabor mais caro',
+    addonsTitle: 'Adicione', combos: 'Combos', combo: 'Combo', combo_main: 'Escolha o principal', combo_side: 'Escolha o acompanhamento',
+    included: 'incluído', side: 'Acompanhamento', combo_need: 'Escolha o principal e o acompanhamento', choose: 'Escolher' },
+  it: { size: 'Formato', portions: '{n} spicchi', halfHalf: 'Metà e metà', halfPick: 'Scegli l’altro gusto', halfNote: 'Paghi il prezzo del gusto più caro',
+    addonsTitle: 'Aggiungi', combos: 'Combo', combo: 'Combo', combo_main: 'Scegli il principale', combo_side: 'Scegli il contorno',
+    included: 'incluso', side: 'Contorno', combo_need: 'Scegli principale e contorno', choose: 'Scegli' },
+  'ar-LB': { size: 'الحجم', portions: '{n} قطع', halfHalf: 'نص ونص', halfPick: 'نقّي الطعمة التانية', halfNote: 'بتدفع سعر الطعمة الأغلى',
+    addonsTitle: 'زيد عليها', combos: 'كومبو', combo: 'كومبو', combo_main: 'نقّي الطبق الأساسي', combo_side: 'نقّي الطبق الجانبي',
+    included: 'مشمول', side: 'جانبي', combo_need: 'نقّي الأساسي والجانبي', choose: 'نقّي' },
+  ar: { size: 'الحجم', portions: '{n} قطع', halfHalf: 'نصف ونصف', halfPick: 'اختر النكهة الأخرى', halfNote: 'تدفع سعر النكهة الأغلى',
+    addonsTitle: 'أضف إليها', combos: 'الوجبات', combo: 'وجبة', combo_main: 'اختر الطبق الرئيسي', combo_side: 'اختر الطبق الجانبي',
+    included: 'مشمول', side: 'طبق جانبي', combo_need: 'اختر الطبق الرئيسي والجانبي', choose: 'اختر' },
+  ru: { size: 'Размер', portions: '{n} кусков', halfHalf: 'Половина на половину', halfPick: 'Выберите второй вкус', halfNote: 'Вы платите цену более дорогого вкуса',
+    addonsTitle: 'Добавьте', combos: 'Комбо', combo: 'Комбо', combo_main: 'Выберите основное блюдо', combo_side: 'Выберите гарнир',
+    included: 'включено', side: 'Гарнир', combo_need: 'Выберите основное блюдо и гарнир', choose: 'Выбрать' },
+  uk: { size: 'Розмір', portions: '{n} шматків', halfHalf: 'Половина на половину', halfPick: 'Оберіть другий смак', halfNote: 'Ви платите ціну дорожчого смаку',
+    addonsTitle: 'Додайте', combos: 'Комбо', combo: 'Комбо', combo_main: 'Оберіть основну страву', combo_side: 'Оберіть гарнір',
+    included: 'включено', side: 'Гарнір', combo_need: 'Оберіть основну страву та гарнір', choose: 'Обрати' },
+};
+for (const [code, v] of Object.entries(V4)) Object.assign(UI[code], v);

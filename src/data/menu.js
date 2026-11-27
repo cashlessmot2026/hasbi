@@ -51,6 +51,8 @@ export const PRODUCTS = [
     description: 'Kibbeh tradicional libanés, por unidad.', images: ['kibbeh-unidad.webp'] },
   { id: 'papa-francesas', name: 'Papas francesas', price: 9000, categories: ['entradas'], sort: 5, upsell: true,
     description: 'Porción de papas a la francesa.', images: ['papa-francesas.webp'] },
+  { id: 'fruta-de-pan', name: 'Fruta de pan frita', price: 10000, categories: ['entradas'], sort: 6, upsell: true,
+    description: 'Breadfruit frito, tradición de San Andrés islas. Crujiente por fuera y suave por dentro.', images: ['fruta-de-pan.webp'] },
 
   // HORNEADOS
   { id: 'fatayer-pollo', name: 'Fatayer de pollo', price: 12000, categories: ['horneados'], sort: 1, upsell: true,

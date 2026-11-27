@@ -167,3 +167,16 @@
   .arow-item { flex-wrap: wrap; }
   .arow-item .aactions { width: 100%; justify-content: flex-end; }
 }
+
+/* v4: opciones de producto y combos */
+.aopts { display: grid; gap: 14px; padding-top: 10px; }
+.asizes { display: grid; gap: 8px; }
+.asizes__row { display: grid; grid-template-columns: 1.4fr 1fr auto auto auto; gap: 6px; align-items: center; }
+.asizes__row small { min-width: 76px; color: var(--muted); }
+.apicker { display: grid; gap: 8px; }
+.apicker .arow { align-items: center; flex-wrap: wrap; }
+.apicker select { max-width: 240px; }
+.apicker .achips { max-height: 220px; overflow-y: auto; }
+.aitems { margin: 6px 0; padding-left: 18px; font-size: 13.5px; }
+.aitems small { color: var(--muted); }
+.aprice small { font-weight: 400; color: var(--muted); font-size: 11px; }

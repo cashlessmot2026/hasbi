@@ -126,7 +126,16 @@ function paint(ctx, order, H) {
       if (it.qty > 1) { ctx.fillStyle = C.mute; ctx.font = `400 14px ${FONT}`; ctx.fillText(`${money(it.price)} c/u`, R, y + 22); }
       ctx.textAlign = 'left';
     }
-    y += Math.max(lines.length * 26, it.qty > 1 ? 30 : 0) + 16;
+    let h = Math.max(lines.length * 26, it.qty > 1 ? 30 : 0);
+    // Opciones (tamaño, mitad y mitad, acompañante del combo) en texto pequeño debajo del nombre
+    ctx.font = `400 15px ${FONT}`;
+    const opts = (it.options || []).flatMap((o) => wrap(ctx, `↳ ${o}`, TW - 64 - 56 - 130));
+    if (opts.length) {
+      const oy = y + lines.length * 26 - 4;
+      if (draw) { ctx.fillStyle = C.mute; opts.forEach((l, i) => ctx.fillText(l, L + 56, oy + i * 21)); }
+      h = Math.max(h, lines.length * 26 - 4 + opts.length * 21);
+    }
+    y += h + 16;
   }
   y -= 4;
   if (draw) dashed(ctx, L, R, y);
