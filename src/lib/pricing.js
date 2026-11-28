@@ -1,7 +1,9 @@
 // Precios y líneas del carrito. Única fuente de verdad del valor a cobrar.
 //
 // Línea de producto: { key, kind: 'product', productId, sizeId?, halfId?, qty }
-// Línea de combo:    { key, kind: 'combo', comboId, mainId, sizeId?, sideId, qty }
+// Línea de combo:    { key, kind: 'combo', comboId, mainId, sizeId?, optionId?, qty }
+//   El combo tiene precio fijo (`price`, lo pone el admin) y opciones de adición ya incluidas
+//   (`options`: [{ id, name, i18n }]). El principal y la opción elegidos no cambian el precio.
 
 const sizesOf = (p) => (Array.isArray(p?.sizes) ? p.sizes.filter((s) => s && Number(s.price) > 0) : []);
 
@@ -38,20 +40,26 @@ export const addonSizeId = (addon, sizeId) =>
 
 /** Clave estable: mismas opciones = misma línea. Mitad y mitad se normaliza (A|B = B|A). */
 export function lineKey(l) {
-  if (l.kind === 'combo') return ['c:' + l.comboId, 'm:' + l.mainId, l.sizeId ? 's:' + l.sizeId : '', 'x:' + l.sideId].filter(Boolean).join('|');
+  if (l.kind === 'combo') return ['c:' + l.comboId, 'm:' + l.mainId, l.sizeId ? 's:' + l.sizeId : '', l.optionId ? 'o:' + l.optionId : ''].filter(Boolean).join('|');
   const ids = l.halfId ? [l.productId, l.halfId].sort() : [l.productId];
   return ['p:' + ids.join('+'), l.sizeId ? 's:' + l.sizeId : ''].filter(Boolean).join('|');
 }
 
 const live = (x) => x && x.active !== false;
 
+/** Precio fijo de un combo (0 si el admin no lo ha puesto). */
+export const comboPrice = (c) => Number(c?.price) || 0;
+export const comboOptions = (c) => (Array.isArray(c?.options) ? c.options.filter((o) => o && o.id && o.name) : []);
+const optionOf = (c, id) => comboOptions(c).find((o) => String(o.id) === String(id));
+
 /** Precio unitario de una línea, o null si ya no es válida (producto/combo borrado o inactivo). */
 export function linePrice(l, byId, combosById) {
   if (l.kind === 'combo') {
     const c = combosById?.[l.comboId];
-    const main = byId[l.mainId];
-    if (!live(c) || !live(main) || !live(byId[l.sideId])) return null;
-    return priceOf(main, l.sizeId) + (Number(c.extra_price) || 0);
+    if (!live(c) || !comboPrice(c)) return null;
+    if (!(c.main_products || []).includes(l.mainId) || !live(byId[l.mainId])) return null;
+    if (comboOptions(c).length && !optionOf(c, l.optionId)) return null;
+    return comboPrice(c);
   }
   const p = byId[l.productId];
   if (!live(p)) return null;
@@ -63,7 +71,7 @@ export function linePrice(l, byId, combosById) {
   return sizesOf(p).length ? priceOf(p, l.sizeId) : Number(p.price) || 0;
 }
 
-const ES = { side: 'Acompañante', size: (s) => s.label };
+const ES = { side: 'Incluye', size: (s) => s.label };
 
 /**
  * Nombre y opciones legibles de una línea.
@@ -71,12 +79,11 @@ const ES = { side: 'Acompañante', size: (s) => s.label };
  */
 export function describeLine(l, byId, combosById, { name = (x) => x.name, L = ES } = {}) {
   if (l.kind === 'combo') {
-    const c = combosById[l.comboId], main = byId[l.mainId], side = byId[l.sideId];
+    const c = combosById[l.comboId], main = byId[l.mainId], opt = optionOf(c, l.optionId);
     const s = sizeOf(main, l.sizeId);
-    return {
-      name: name(c),
-      options: [`${name(main)}${s ? ` · ${L.size(s)}` : ''}`, `${L.side}: ${name(side)}`],
-    };
+    const options = [`${name(main)}${s ? ` · ${L.size(s)}` : ''}`];
+    if (opt) options.push(`${L.side}: ${name(opt)}`);
+    return { name: name(c), options };
   }
   const p = byId[l.productId];
   const s = sizesOf(p).length ? sizeOf(p, l.sizeId) : null;

@@ -147,18 +147,22 @@ function Panel({ onLogout }) {
 
         {tab === 'combos' && (
           <section>
-            <Head title="Combos" sub="Un producto principal + un acompañante incluido. Precio = principal + valor extra."
+            <Head title="Combos" sub="Precio fijo: el cliente elige un principal y una opción de adición, y paga el precio del combo."
               action={data.combos && <button className="abtn primary" onClick={() => setEdit({ type: 'combo' })}>＋ Nuevo combo</button>} />
             {!data.combos ? (
               <p className="aerr">Falta activar los combos en la base de datos: ejecuta <b>supabase/v4-pizzas-combos.sql</b> en el SQL Editor de Supabase y recarga.</p>
             ) : (
               <div className="alist">
+                {data.combos.length > 0 && !('price' in data.combos[0]) && (
+                  <p className="aerr">Falta actualizar la base de datos para el precio fijo: ejecuta <b>supabase/v6-combos-precio-fijo.sql</b> en el SQL Editor de Supabase y recarga.</p>
+                )}
                 {data.combos.map((c) => (
                   <Row key={c.id} faded={!c.active} img={c.image_url} emoji="🎁" title={c.name}
                     meta={<>{c.main_products.length} principal(es): {c.main_products.map((id) => data.products.find((p) => p.id === id)?.name || id).join(', ')}
-                      {' · '}Acompañante: {c.sides.map((id) => data.products.find((p) => p.id === id)?.name || id).join(' o ')}
-                      {!c.active && <em className="atag off">Oculto</em>}</>}
-                    right={<b className="aprice">+{money(c.extra_price)}</b>}
+                      {(c.options || []).length > 0 && <>{' · '}Opciones: {c.options.map((o) => o.name).join(' / ')}</>}
+                      {!c.active && <em className="atag off">Oculto</em>}
+                      {!Number(c.price) && <em className="atag off">Sin precio</em>}</>}
+                    right={<b className="aprice">{Number(c.price) ? money(c.price) : '—'}</b>}
                     onEdit={() => setEdit({ type: 'combo', item: c })} active={c.active}
                     onToggle={() => quick('combos', { ...c, active: !c.active }, c.active ? 'Combo oculto' : 'Combo visible')}
                     onDelete={() => del('combos', c.id)} />

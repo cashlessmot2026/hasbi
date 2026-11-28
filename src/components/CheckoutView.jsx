@@ -39,7 +39,7 @@ export async function requestLocation() {
 }
 
 /** Paso 3: datos de entrega, GPS y método de pago. */
-export default function CheckoutView({ total, count, customer, setCustomer, location, setLocation, onBack, onSubmit, busy }) {
+export default function CheckoutView({ total, count, customer, setCustomer, location, setLocation, onBack, onSubmit, busy, orderOpen = true }) {
   const { t } = useI18n();
   const [errors, setErrors] = useState({});
   const [gps, setGps] = useState(location ? 'ok' : 'idle'); // idle | loading | ok | denied | unavailable | unsupported
@@ -67,6 +67,7 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!orderOpen) return;
     const err = {};
     if (!customer.name.trim()) err.name = t('err_name');
     if (String(customer.phone).replace(/\D/g, '').length < 7) err.phone = t('err_phone');
@@ -187,14 +188,15 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
         <textarea value={customer.notes} onChange={set('notes')} rows={2} placeholder={t('notesPh')} />
       </label>
 
+      {!orderOpen && <p className="closed-note" role="status">🕒 {t('closed')}</p>}
       <div className="cart__total">
         <div>
           <span className="muted">{t('total')} · {t('items', { n: count })}</span>
           <strong>{money(total)}</strong>
         </div>
-        <button type="submit" className="btn-primary lg" disabled={busy}>
+        <button type="submit" className={`btn-primary lg ${orderOpen ? "" : "is-closed"}`} disabled={busy || !orderOpen}>
           {busy ? <span className="spinner" /> : <IconWhatsApp width={20} />}
-          {busy ? t('generating') : t('finish')}
+          {busy ? t('generating') : orderOpen ? t('finish') : t('closed_btn')}
         </button>
       </div>
     </form>

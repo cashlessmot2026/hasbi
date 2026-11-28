@@ -173,6 +173,7 @@
 .asizes { display: grid; gap: 8px; }
 .asizes__row { display: grid; grid-template-columns: 1.4fr 1fr auto auto auto; gap: 6px; align-items: center; }
 .asizes__row small { min-width: 76px; color: var(--muted); }
+.asizes__row.combo { grid-template-columns: 1fr auto auto; }
 .apicker { display: grid; gap: 8px; }
 .apicker .arow { align-items: center; flex-wrap: wrap; }
 .apicker select { max-width: 240px; }

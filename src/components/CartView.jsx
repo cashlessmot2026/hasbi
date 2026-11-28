@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { IconPlus, IconMinus, IconTrash, IconCart } from './Icons.jsx';
 
 /** Paso 1: revisar los productos del pedido. `lines`: [{ line, price, name, options, img }] ya traducidas. */
-export default function CartView({ lines, total, count, setQty, remove, onContinue, onBrowse }) {
+export default function CartView({ lines, total, count, setQty, remove, onContinue, onBrowse, orderOpen = true }) {
   const { t } = useI18n();
 
   if (!lines.length) {
@@ -42,12 +42,13 @@ export default function CartView({ lines, total, count, setQty, remove, onContin
         ))}
       </ul>
 
+      {!orderOpen && <p className="closed-note" role="status">🕒 {t('closed')}</p>}
       <div className="cart__total">
         <div>
           <span className="muted">{t('total')} · {t('items', { n: count })}</span>
           <strong>{money(total)}</strong>
         </div>
-        <button type="button" className="btn-primary lg" onClick={onContinue}>{t('continue')}</button>
+        <button type="button" className={`btn-primary lg ${orderOpen ? "" : "is-closed"}`} onClick={onContinue} disabled={!orderOpen}>{orderOpen ? t('continue') : t('closed_btn')}</button>
       </div>
     </div>
   );

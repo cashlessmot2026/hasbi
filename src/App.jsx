@@ -12,8 +12,9 @@ import CartView from './components/CartView.jsx';
 import CheckoutView from './components/CheckoutView.jsx';
 import UpsellSheet from './components/UpsellSheet.jsx';
 import TicketModal from './components/TicketModal.jsx';
-import ComboDetail, { comboFrom, comboAvailable } from './components/ComboDetail.jsx';
-import { resolveLines, migrateCart, makeLine, addonPrice, addonSizeId, sizeOf } from './lib/pricing.js';
+import ComboDetail, { comboAvailable } from './components/ComboDetail.jsx';
+import { useOrderTime, isOrderTime } from './lib/hours.js';
+import { resolveLines, migrateCart, makeLine, addonPrice, addonSizeId, sizeOf, comboPrice } from './lib/pricing.js';
 import {
   IconHome, IconCart, IconReceipt, IconStar, IconSearch, IconClose, IconInstall, IconWhatsApp, IconGlobe, IconCheck,
 } from './components/Icons.jsx';
@@ -99,6 +100,8 @@ export default function App() {
   const byId = useMemo(() => Object.fromEntries(menu.products.map((p) => [p.id, p])), [menu.products]);
   const combosById = useMemo(() => Object.fromEntries((menu.combos || []).map((c) => [c.id, c])), [menu.combos]);
   const combos = useMemo(() => (menu.combos || []).filter((c) => comboAvailable(c, byId)), [menu.combos, byId]);
+  const openCombo = (id) => combos.find((c) => c.id === id);
+  const orderOpen = useOrderTime();
   const cartLines = Array.isArray(cart) ? cart : [];
   // Para mostrar al cliente (traducido) y para el restaurante (español).
   const lines = useMemo(() => resolveLines(cartLines, byId, combosById, { name: (x) => tp(x).name, L: { side: t('side'), size: tsize } })
@@ -177,11 +180,12 @@ export default function App() {
   const pairingsFor = (p) => upsellPool.filter((x) => x.id !== p.id).slice(0, 5);
 
   // ---------- flujo: carrito → sugerencias → datos de entrega → WhatsApp ----------
-  const openUpsell = () => { setUpsellAdded(0); setUpsell(true); };
+  const openUpsell = () => { if (!isOrderTime()) return flash(t('closed_short')); setUpsellAdded(0); setUpsell(true); };
   const upsellAdd = (s, el) => { add(s.product, el, 1, s.sizeId); setUpsellAdded((n) => n + 1); };
   const goCheckout = () => { setUpsell(false); setView('checkout'); };
 
   const finalize = async (loc) => {
+    if (!isOrderTime()) return flash(t('closed_short')); // por si el horario terminó con el formulario abierto
     setBusy(true);
     // Se abre la pestaña dentro del gesto del usuario para evitar el bloqueo de ventanas emergentes.
     const win = isStandalone() ? null : window.open('', '_blank');
@@ -284,8 +288,8 @@ export default function App() {
                   <p>{lang === 'es' ? BUSINESS.tagline : t('tagline')}</p>
                 </div>
                 {menu.banners?.length
-                  ? <Banners items={menu.banners} canOpen={(b) => !!(combosById[b.combo_id] || byId[b.product_id])}
-                      onOpen={(b) => (combosById[b.combo_id] ? setComboDetail(combosById[b.combo_id]) : byId[b.product_id] && setDetail(byId[b.product_id]))} />
+                  ? <Banners items={menu.banners} canOpen={(b) => !!(openCombo(b.combo_id) || byId[b.product_id])}
+                      onOpen={(b) => (openCombo(b.combo_id) ? setComboDetail(openCombo(b.combo_id)) : byId[b.product_id] && setDetail(byId[b.product_id]))} />
                   : <Hero items={featured} onOpen={setDetail} />}
               </>
             )}
@@ -320,7 +324,7 @@ export default function App() {
                 <h2 className="section-title"><span>🎁 {t('combos')}</span></h2>
                 <div className="grid">
                   {combos.map((c) => (
-                    <ProductCard key={c.id} product={{ ...c, images: c.image_url ? [c.image_url] : [] }} combo={{ from: comboFrom(c, byId) }}
+                    <ProductCard key={c.id} product={{ ...c, images: c.image_url ? [c.image_url] : [] }} combo={{ price: comboPrice(c) }}
                       onOpen={() => setComboDetail(c)} inCart={comboQty(c.id)} />
                   ))}
                 </div>
@@ -391,12 +395,12 @@ export default function App() {
 
         {view === 'cart' && (
           <CartView lines={lines} total={total} count={count} setQty={setQty} remove={(id) => setQty(id, 0)}
-            onContinue={openUpsell} onBrowse={() => setView('home')} />
+            onContinue={openUpsell} onBrowse={() => setView('home')} orderOpen={orderOpen} />
         )}
 
         {view === 'checkout' && (lines.length ? (
           <CheckoutView total={total} count={count} customer={customer} setCustomer={setCustomer}
-            location={location} setLocation={setLocation} onBack={() => setView('cart')} onSubmit={finalize} busy={busy} />
+            location={location} setLocation={setLocation} onBack={() => setView('cart')} onSubmit={finalize} busy={busy} orderOpen={orderOpen} />
         ) : (
           <CartView lines={lines} total={0} count={0} onBrowse={() => setView('home')} />
         ))}
