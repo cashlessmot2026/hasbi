@@ -12,9 +12,12 @@ const byId = {
   gaseosa: { id: 'gaseosa', name: 'Gaseosa', price: 4000, sizes: [] },
   shawarma: { id: 'shawarma', name: 'Shawarma mixto', price: 34000, categories: ['shawarma'] },
   papas: { id: 'papas', name: 'Papas francesas', price: 9000 },
+  papasCoca: { id: 'papasCoca', name: 'Papas + Coca Cola o H2O', price: 10000, categories: [] },
+  incluido: { id: 'incluido', name: 'Ensalada', price: 0 },
 };
 const combosById = {
   c1: { id: 'c1', name: 'Combo Shawarma', extra_price: 8000, main_products: ['shawarma'], sides: ['papas'], active: true },
+  c2: { id: 'c2', name: 'Lleva tu shawarma en combo', extra_price: 0, main_products: ['shawarma'], sides: ['papasCoca', 'incluido'], active: true },
 };
 
 describe('priceOf', () => {
@@ -37,8 +40,10 @@ describe('linePrice', () => {
     expect(linePrice({ kind: 'product', productId: 'margarita', halfId: 'pollo', sizeId: '8' }, byId, combosById)).toBe(60000);
     expect(linePrice({ kind: 'product', productId: 'pollo', halfId: 'margarita', sizeId: '6' }, byId, combosById)).toBe(48000);
   });
-  it('combo = principal + extra', () => {
-    expect(linePrice({ kind: 'combo', comboId: 'c1', mainId: 'shawarma', sideId: 'papas' }, byId, combosById)).toBe(42000);
+  it('combo = principal + extra + acompañante', () => {
+    expect(linePrice({ kind: 'combo', comboId: 'c1', mainId: 'shawarma', sideId: 'papas' }, byId, combosById)).toBe(51000);
+    expect(linePrice({ kind: 'combo', comboId: 'c2', mainId: 'shawarma', sideId: 'papasCoca' }, byId, combosById)).toBe(44000);
+    expect(linePrice({ kind: 'combo', comboId: 'c2', mainId: 'shawarma', sideId: 'incluido' }, byId, combosById)).toBe(34000);
   });
   it('null si el producto o combo no existe', () => {
     expect(linePrice({ kind: 'product', productId: 'nope' }, byId, combosById)).toBeNull();

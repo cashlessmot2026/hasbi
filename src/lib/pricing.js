@@ -2,6 +2,7 @@
 //
 // Línea de producto: { key, kind: 'product', productId, sizeId?, halfId?, qty }
 // Línea de combo:    { key, kind: 'combo', comboId, mainId, sizeId?, sideId, qty }
+//   Precio del combo = principal (en su tamaño) + valor extra del combo + precio del acompañante elegido.
 
 const sizesOf = (p) => (Array.isArray(p?.sizes) ? p.sizes.filter((s) => s && Number(s.price) > 0) : []);
 
@@ -45,13 +46,16 @@ export function lineKey(l) {
 
 const live = (x) => x && x.active !== false;
 
+/** Lo que suma un acompañante al combo (0 = incluido). */
+export const sidePrice = (side) => Number(side?.price) || 0;
+
 /** Precio unitario de una línea, o null si ya no es válida (producto/combo borrado o inactivo). */
 export function linePrice(l, byId, combosById) {
   if (l.kind === 'combo') {
     const c = combosById?.[l.comboId];
     const main = byId[l.mainId];
     if (!live(c) || !live(main) || !live(byId[l.sideId])) return null;
-    return priceOf(main, l.sizeId) + (Number(c.extra_price) || 0);
+    return priceOf(main, l.sizeId) + (Number(c.extra_price) || 0) + sidePrice(byId[l.sideId]);
   }
   const p = byId[l.productId];
   if (!live(p)) return null;

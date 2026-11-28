@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { money, imgUrl } from '../lib/format.js';
-import { priceOf, minPrice, linePrice, makeLine } from '../lib/pricing.js';
+import { priceOf, minPrice, linePrice, makeLine, sidePrice } from '../lib/pricing.js';
 import { IconBack, IconPlus, IconMinus, IconCheck } from './Icons.jsx';
 import { useI18n } from '../i18n/index.jsx';
 
 const live = (x) => x && x.active !== false;
 
-/** Precio "desde" de un combo: principal más barato + valor extra. */
+/** Precio "desde" de un combo: principal más barato + valor extra + acompañante más barato. */
 export const comboFrom = (combo, byId) => {
   const mains = (combo.main_products || []).map((id) => byId[id]).filter(live);
-  return mains.length ? Math.min(...mains.map(minPrice)) + (Number(combo.extra_price) || 0) : 0;
+  const sides = (combo.sides || []).map((id) => byId[id]).filter(live);
+  const side = sides.length ? Math.min(...sides.map(sidePrice)) : 0;
+  return mains.length ? Math.min(...mains.map(minPrice)) + (Number(combo.extra_price) || 0) + side : 0;
 };
 
 /** El combo se muestra solo si tiene al menos un principal y un acompañante disponibles. */
@@ -99,7 +101,7 @@ export default function ComboDetail({ combo: raw, byId, onAddLines, onClose }) {
                 <button key={s.id} type="button" className={`opt-item ${on ? 'on' : ''}`} onClick={() => setSideId(s.id)}>
                   {s.images?.[0] ? <img src={imgUrl(s.images[0])} alt="" loading="lazy" /> : <span className="opt-item__ph">🍟</span>}
                   <span className="opt-item__name">{ts.name}</span>
-                  <b className="incl">{t('included')}</b>
+                  {sidePrice(s) > 0 ? <b dir="ltr">+{money(sidePrice(s))}</b> : <b className="incl">{t('included')}</b>}
                   {on && <IconCheck width={16} />}
                 </button>
               );

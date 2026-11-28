@@ -152,6 +152,7 @@ export default function App() {
   // ---------- catálogo ----------
   const q = query.trim().toLowerCase();
   const filtered = menu.products.filter((p) => {
+    if (!p.categories?.length) return false; // sin categoría = solo se usa dentro de combos
     if (cat !== 'all' && cat !== 'combos' && !p.categories.includes(cat)) return false;
     if (!q) return true;
     const tr = tp(p);

@@ -265,6 +265,7 @@ export function ComboEditor({ combo, products, categories, onSaved, onClose }) {
   const extra = toNum(c.extra_price);
   const byId = Object.fromEntries(products.map((p) => [p.id, p]));
   const cheapest = c.main_products.map((id) => byId[id]).filter(Boolean).map((p) => Number(p.price) || 0);
+  const sideMin = c.sides.length ? Math.min(...c.sides.map((id) => Number(byId[id]?.price) || 0)) : 0;
 
   const submit = (e) => {
     e.preventDefault();
@@ -282,7 +283,7 @@ export function ComboEditor({ combo, products, categories, onSaved, onClose }) {
           <ImageManager single images={c.image_url ? [c.image_url] : []} onChange={([u]) => setC({ ...c, image_url: u || '' })} folder="combos" />
         </Field>
         <Field label="Nombre *"><input value={c.name} onChange={set('name')} placeholder="Combo Shawarma" /></Field>
-        <Field label="Valor extra (COP)" hint={`Se suma al precio del principal${cheapest.length ? ` · desde ${money(Math.min(...cheapest) + extra)}` : ''}`}>
+        <Field label="Valor extra (COP)" hint={`Se suma al principal y al acompañante (puede ser 0)${cheapest.length ? ` · desde ${money(Math.min(...cheapest) + extra + sideMin)}` : ''}`}>
           <input value={c.extra_price} onChange={set('extra_price')} inputMode="numeric" placeholder="8000" />
         </Field>
         <Field label="Descripción" wide><textarea rows={2} value={c.description || ''} onChange={set('description')} placeholder="Tu sándwich favorito con papas o fruta de pan" /></Field>
@@ -291,7 +292,7 @@ export function ComboEditor({ combo, products, categories, onSaved, onClose }) {
           <ProductPicker groupAll products={products} categories={categories} value={c.main_products} onChange={(main_products) => setC({ ...c, main_products })} />
         </div>
         <div className="af wide">
-          <span>2. Acompañantes * (el cliente elige uno, incluido en el precio)</span>
+          <span>2. Acompañantes * (el cliente elige uno y se suma su precio). Un producto sin categoría solo aparece dentro de combos.</span>
           <ProductPicker products={products} categories={categories} value={c.sides} onChange={(sides) => setC({ ...c, sides })} />
         </div>
         <Field label="Orden"><input type="number" value={c.sort} onChange={set('sort')} /></Field>

@@ -147,7 +147,7 @@ function Panel({ onLogout }) {
 
         {tab === 'combos' && (
           <section>
-            <Head title="Combos" sub="Un producto principal + un acompañante incluido. Precio = principal + valor extra."
+            <Head title="Combos" sub="Un producto principal + un acompañante. Precio = principal + valor extra + precio del acompañante."
               action={data.combos && <button className="abtn primary" onClick={() => setEdit({ type: 'combo' })}>＋ Nuevo combo</button>} />
             {!data.combos ? (
               <p className="aerr">Falta activar los combos en la base de datos: ejecuta <b>supabase/v4-pizzas-combos.sql</b> en el SQL Editor de Supabase y recarga.</p>
