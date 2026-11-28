@@ -401,33 +401,33 @@ const V5 = {
 };
 for (const [code, v] of Object.entries(V5)) Object.assign(UI[code], v);
 
-// v6: combos con precio fijo y opciones de adición; horario de pedidos
+// v6: horario de pedidos (lunes a sábado, 3:00 p. m. a 10:30 p. m.)
 const V6 = {
-  es: { combo_side: 'Elige tu adición', side: 'Incluye', combo_need: 'Elige principal y adición',
+  es: {
     closed: 'Recibimos pedidos de lunes a sábado, de 3:00 p. m. a 10:30 p. m. (hora de Colombia). Puedes armar tu pedido y enviarlo en ese horario.',
     closed_short: 'Pedidos de lunes a sábado, 3:00 p. m. a 10:30 p. m.', closed_btn: 'Fuera de horario' },
-  en: { combo_side: 'Choose your add-on', side: 'Includes', combo_need: 'Choose a main and an add-on',
+  en: {
     closed: 'We take orders Monday to Saturday, 3:00 p.m. to 10:30 p.m. (Colombia time). You can build your order and send it during those hours.',
     closed_short: 'Orders Monday to Saturday, 3:00 p.m. to 10:30 p.m.', closed_btn: 'Closed now' },
-  de: { combo_side: 'Wähle deine Beigabe', side: 'Inklusive', combo_need: 'Wähle Hauptgericht und Beigabe',
+  de: {
     closed: 'Bestellungen nehmen wir Montag bis Samstag von 15:00 bis 22:30 Uhr (kolumbianische Zeit) an. Du kannst deine Bestellung vorbereiten und in dieser Zeit absenden.',
     closed_short: 'Bestellungen Mo–Sa, 15:00 bis 22:30 Uhr', closed_btn: 'Derzeit geschlossen' },
-  'pt-BR': { combo_side: 'Escolha seu adicional', side: 'Inclui', combo_need: 'Escolha o principal e o adicional',
+  'pt-BR': {
     closed: 'Recebemos pedidos de segunda a sábado, das 15h às 22h30 (horário da Colômbia). Você pode montar seu pedido e enviá-lo nesse horário.',
     closed_short: 'Pedidos de segunda a sábado, das 15h às 22h30', closed_btn: 'Fora do horário' },
-  it: { combo_side: 'Scegli la tua aggiunta', side: 'Include', combo_need: 'Scegli principale e aggiunta',
+  it: {
     closed: 'Riceviamo ordini dal lunedì al sabato, dalle 15:00 alle 22:30 (ora della Colombia). Puoi preparare il tuo ordine e inviarlo in quell’orario.',
     closed_short: 'Ordini dal lunedì al sabato, 15:00–22:30', closed_btn: 'Fuori orario' },
-  'ar-LB': { combo_side: 'نقّي الزيادة', side: 'معو', combo_need: 'نقّي الأساسي والزيادة',
+  'ar-LB': {
     closed: 'منستقبل الطلبات من الاتنين للسبت، من ٣ العصر لـ ١٠:٣٠ بالليل (بتوقيت كولومبيا). فيك تحضّر طلبك وتبعتو بهالوقت.',
     closed_short: 'الطلبات من الاتنين للسبت، ٣ العصر لـ ١٠:٣٠ بالليل', closed_btn: 'مسكّرين هلّق' },
-  ar: { combo_side: 'اختر الإضافة', side: 'يشمل', combo_need: 'اختر الطبق الرئيسي والإضافة',
+  ar: {
     closed: 'نستقبل الطلبات من الاثنين إلى السبت، من 3:00 مساءً حتى 10:30 مساءً (بتوقيت كولومبيا). يمكنك تجهيز طلبك وإرساله خلال هذه الساعات.',
     closed_short: 'الطلبات من الاثنين إلى السبت، 3:00 م – 10:30 م', closed_btn: 'خارج ساعات العمل' },
-  ru: { combo_side: 'Выберите добавку', side: 'Включено', combo_need: 'Выберите основное блюдо и добавку',
+  ru: {
     closed: 'Мы принимаем заказы с понедельника по субботу, с 15:00 до 22:30 (время Колумбии). Вы можете собрать заказ и отправить его в это время.',
     closed_short: 'Заказы пн–сб, с 15:00 до 22:30', closed_btn: 'Сейчас закрыто' },
-  uk: { combo_side: 'Оберіть доповнення', side: 'Включено', combo_need: 'Оберіть основну страву та доповнення',
+  uk: {
     closed: 'Ми приймаємо замовлення з понеділка по суботу, з 15:00 до 22:30 (час Колумбії). Ви можете зібрати замовлення й надіслати його в цей час.',
     closed_short: 'Замовлення пн–сб, з 15:00 до 22:30', closed_btn: 'Зараз зачинено' },
 };

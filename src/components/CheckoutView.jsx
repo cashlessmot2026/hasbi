@@ -194,7 +194,7 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
           <span className="muted">{t('total')} · {t('items', { n: count })}</span>
           <strong>{money(total)}</strong>
         </div>
-        <button type="submit" className={`btn-primary lg ${orderOpen ? "" : "is-closed"}`} disabled={busy || !orderOpen}>
+        <button type="submit" className={`btn-primary lg ${orderOpen ? '' : 'is-closed'}`} disabled={busy || !orderOpen}>
           {busy ? <span className="spinner" /> : <IconWhatsApp width={20} />}
           {busy ? t('generating') : orderOpen ? t('finish') : t('closed_btn')}
         </button>

@@ -176,7 +176,7 @@ export function ProductEditor({ product, categories, products = [], existingIds,
               <Toggle checked={p.half_half} onChange={set('half_half')} label="Permite mitad y mitad (cobra el sabor más costoso)" />
             </div>
             <div className="af wide">
-              <span>Adicionales sugeridos al elegir este producto (bebidas, extras…)</span>
+              <span>Adicionales sugeridos al elegir este producto (borde de queso, bebidas…)</span>
               <ProductPicker products={products.filter((x) => x.id !== p.id)} categories={categories} value={p.addons}
                 onChange={(addons) => setP({ ...p, addons })} />
               <small>Si el adicional tiene tamaños con los mismos nombres que la pizza (ej. Mediana · 8 porciones), se cobra según el tamaño elegido.</small>
@@ -257,48 +257,22 @@ function ProductPicker({ products, categories, value, onChange, groupAll }) {
 }
 
 // ---------- Combo ----------
-const newOptId = () => 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-
-/** Opciones de adición del combo (texto libre, ya incluidas en el precio). */
-function ComboOptionsEditor({ options, onChange }) {
-  const upd = (i, name) => onChange(options.map((o, n) => (n === i ? { ...o, name } : o)));
-  const move = (i, d) => { const a = [...options]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; onChange(a); };
-  return (
-    <div className="asizes">
-      {options.map((o, i) => (
-        <div key={o.id} className="asizes__row combo">
-          <input value={o.name} onChange={(e) => upd(i, e.target.value)} placeholder="Papas + Coca Cola o H2O" aria-label="Opción" />
-          <button type="button" className="abtn sm ghost" onClick={() => move(i, -1)} disabled={i === 0} title="Subir">▲</button>
-          <button type="button" className="abtn sm ghost" onClick={() => onChange(options.filter((_, n) => n !== i))} title="Quitar">✕</button>
-        </div>
-      ))}
-      <button type="button" className="abtn sm" onClick={() => onChange([...options, { id: newOptId(), name: '', i18n: {} }])}>＋ Agregar opción</button>
-    </div>
-  );
-}
-
 export function ComboEditor({ combo, products, categories, onSaved, onClose }) {
-  const [c, setC] = useState(() => {
-    const base = { name: '', description: '', image_url: '', price: '', main_products: [], options: [], active: true, sort: 0, i18n: {} };
-    return { ...base, ...(combo || {}), price: combo?.price ?? '', options: Array.isArray(combo?.options) ? combo.options : [] };
-  });
+  const [c, setC] = useState(combo || { name: '', description: '', image_url: '', extra_price: '', main_products: [], sides: [], active: true, sort: 0, i18n: {} });
   const s = useSaver(onSaved);
   const set = (k) => (e) => setC({ ...c, [k]: e?.target ? e.target.value : e });
   const setTr = (lang, k, v) => setC({ ...c, i18n: { ...c.i18n, [lang]: { ...(c.i18n?.[lang] || {}), [k]: v } } });
-  const setOptTr = (lang, id, v) => setC({ ...c, options: c.options.map((o) => (o.id === id ? { ...o, i18n: { ...(o.i18n || {}), [lang]: { name: v } } } : o)) });
-  const price = toNum(c.price);
+  const extra = toNum(c.extra_price);
+  const byId = Object.fromEntries(products.map((p) => [p.id, p]));
+  const cheapest = c.main_products.map((id) => byId[id]).filter(Boolean).map((p) => Number(p.price) || 0);
 
   const submit = (e) => {
     e.preventDefault();
     if (!c.name.trim()) return s.setErr('Escribe el nombre del combo');
-    if (!price) return s.setErr('Escribe el precio del combo');
     if (!c.main_products.length) return s.setErr('Elige al menos un producto principal');
+    if (!c.sides.length) return s.setErr('Elige al menos un acompañante');
     const i18n = Object.fromEntries(Object.entries(c.i18n || {}).filter(([, v]) => v?.name || v?.description));
-    const options = c.options.filter((o) => o.name.trim()).map((o) => ({
-      id: o.id, name: o.name.trim(),
-      i18n: Object.fromEntries(Object.entries(o.i18n || {}).filter(([, v]) => v?.name?.trim())),
-    }));
-    s.run('combos', { ...c, name: c.name.trim(), description: (c.description || '').trim(), price, options, sort: Number(c.sort) || 0, i18n });
+    s.run('combos', { ...c, name: c.name.trim(), description: (c.description || '').trim(), extra_price: extra, sort: Number(c.sort) || 0, i18n });
   };
 
   return (
@@ -307,18 +281,18 @@ export function ComboEditor({ combo, products, categories, onSaved, onClose }) {
         <Field label="Imagen del combo" wide>
           <ImageManager single images={c.image_url ? [c.image_url] : []} onChange={([u]) => setC({ ...c, image_url: u || '' })} folder="combos" />
         </Field>
-        <Field label="Nombre *"><input value={c.name} onChange={set('name')} placeholder="Lleva tu shawarma en combo" /></Field>
-        <Field label="Precio del combo (COP) *" hint={`Es el total que paga el cliente${price ? `: ${money(price)}` : ''}. No cambia con el principal ni la adición.`}>
-          <input value={c.price} onChange={set('price')} inputMode="numeric" placeholder="37000" />
+        <Field label="Nombre *"><input value={c.name} onChange={set('name')} placeholder="Combo Shawarma" /></Field>
+        <Field label="Valor extra (COP)" hint={`Se suma al precio del principal${cheapest.length ? ` · desde ${money(Math.min(...cheapest) + extra)}` : ''}`}>
+          <input value={c.extra_price} onChange={set('extra_price')} inputMode="numeric" placeholder="8000" />
         </Field>
-        <Field label="Descripción" wide><textarea rows={2} value={c.description || ''} onChange={set('description')} placeholder="Tu shawarma favorito con papas y bebida" /></Field>
+        <Field label="Descripción" wide><textarea rows={2} value={c.description || ''} onChange={set('description')} placeholder="Tu sándwich favorito con papas o fruta de pan" /></Field>
         <div className="af wide">
-          <span>1. Productos principales * (el cliente elige uno; no se muestra su precio)</span>
+          <span>1. Productos principales * (el cliente elige uno)</span>
           <ProductPicker groupAll products={products} categories={categories} value={c.main_products} onChange={(main_products) => setC({ ...c, main_products })} />
         </div>
         <div className="af wide">
-          <span>2. Opciones de adición (el cliente elige una; incluida en el precio)</span>
-          <ComboOptionsEditor options={c.options} onChange={(options) => setC({ ...c, options })} />
+          <span>2. Acompañantes * (el cliente elige uno, incluido en el precio)</span>
+          <ProductPicker products={products} categories={categories} value={c.sides} onChange={(sides) => setC({ ...c, sides })} />
         </div>
         <Field label="Orden"><input type="number" value={c.sort} onChange={set('sort')} /></Field>
         <div className="af atoggles"><Toggle checked={c.active} onChange={set('active')} label="Visible en el menú" /></div>
@@ -329,9 +303,6 @@ export function ComboEditor({ combo, products, categories, onSaved, onClose }) {
               <b>{l.flag} {l.sub || l.label}</b>
               <input value={c.i18n?.[l.code]?.name || ''} onChange={(e) => setTr(l.code, 'name', e.target.value)} placeholder="Nombre" />
               <input value={c.i18n?.[l.code]?.description || ''} onChange={(e) => setTr(l.code, 'description', e.target.value)} placeholder="Descripción" />
-              {c.options.filter((o) => o.name.trim()).map((o) => (
-                <input key={o.id} value={o.i18n?.[l.code]?.name || ''} onChange={(e) => setOptTr(l.code, o.id, e.target.value)} placeholder={o.name} />
-              ))}
             </div>
           ))}
         </details>

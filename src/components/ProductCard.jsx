@@ -7,7 +7,7 @@ import { IconPlus, IconStar } from './Icons.jsx';
 /**
  * Tarjeta del menú. Si el producto tiene opciones (tamaños, mitad y mitad, adicionales) o es un combo,
  * el botón + abre el detalle en vez de agregar directo.
- * Para combos: `combo` con { price } (precio fijo) y sin favoritos.
+ * Para combos: `combo` con { from } y sin favoritos.
  */
 export default function ProductCard({ product, onOpen, onAdd, fav, onFav, inCart, variant = 'grid', combo }) {
   const ref = useMotion();
@@ -15,7 +15,7 @@ export default function ProductCard({ product, onOpen, onAdd, fav, onFav, inCart
   const p = tp(product);
   const sized = (product.sizes || []).some((s) => Number(s.price) > 0);
   const openFirst = !!combo || hasOptions(product);
-  const price = combo ? combo.price : sized ? minPrice(product) : p.price;
+  const price = combo ? combo.from : sized ? minPrice(product) : p.price;
   const tag = combo ? `🎁 ${t('combo')}` : p.tags?.[0] && t(`tag_${p.tags[0]}`);
   return (
     <article ref={ref} className={`card card--${variant} motion`} onClick={() => onOpen(product)}>
@@ -37,7 +37,7 @@ export default function ProductCard({ product, onOpen, onAdd, fav, onFav, inCart
         <h3 className="card__title">{p.name}</h3>
         <p className="card__desc">{p.description}</p>
         <div className="card__foot">
-          <span className="price">{!combo && sized && <small className="from">{t('from')} </small>}{money(price)}</span>
+          <span className="price">{(combo || sized) && <small className="from">{t('from')} </small>}{money(price)}</span>
           <button
             className={`btn-add ${inCart ? 'is-in' : ''}`}
             aria-label={`${openFirst ? t('choose') : t('add')} ${p.name}`}

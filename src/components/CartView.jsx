@@ -48,7 +48,7 @@ export default function CartView({ lines, total, count, setQty, remove, onContin
           <span className="muted">{t('total')} · {t('items', { n: count })}</span>
           <strong>{money(total)}</strong>
         </div>
-        <button type="button" className={`btn-primary lg ${orderOpen ? "" : "is-closed"}`} onClick={onContinue} disabled={!orderOpen}>{orderOpen ? t('continue') : t('closed_btn')}</button>
+        <button type="button" className={`btn-primary lg ${orderOpen ? '' : 'is-closed'}`} onClick={onContinue} disabled={!orderOpen}>{orderOpen ? t('continue') : t('closed_btn')}</button>
       </div>
     </div>
   );

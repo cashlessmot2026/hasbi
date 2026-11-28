@@ -1,22 +1,29 @@
 import { useEffect, useState } from 'react';
 import { money, imgUrl } from '../lib/format.js';
-import { comboPrice, comboOptions, makeLine } from '../lib/pricing.js';
+import { priceOf, minPrice, linePrice, makeLine } from '../lib/pricing.js';
 import { IconBack, IconPlus, IconMinus, IconCheck } from './Icons.jsx';
 import { useI18n } from '../i18n/index.jsx';
 
 const live = (x) => x && x.active !== false;
 
-/** El combo se muestra solo si tiene precio y al menos un principal disponible. */
-export const comboAvailable = (combo, byId) => live(combo) && comboPrice(combo) > 0
-  && (combo.main_products || []).some((id) => live(byId[id]));
+/** Precio "desde" de un combo: principal más barato + valor extra. */
+export const comboFrom = (combo, byId) => {
+  const mains = (combo.main_products || []).map((id) => byId[id]).filter(live);
+  return mains.length ? Math.min(...mains.map(minPrice)) + (Number(combo.extra_price) || 0) : 0;
+};
+
+/** El combo se muestra solo si tiene al menos un principal y un acompañante disponibles. */
+export const comboAvailable = (combo, byId) => live(combo)
+  && (combo.main_products || []).some((id) => live(byId[id]))
+  && (combo.sides || []).some((id) => live(byId[id]));
 
 export default function ComboDetail({ combo: raw, byId, onAddLines, onClose }) {
   const { t, tp, tsize } = useI18n();
   const combo = tp(raw);
   const mains = (raw.main_products || []).map((id) => byId[id]).filter(live);
-  const options = comboOptions(raw);
+  const sides = (raw.sides || []).map((id) => byId[id]).filter(live);
   const [mainId, setMainId] = useState(mains.length === 1 ? mains[0].id : null);
-  const [optionId, setOptionId] = useState(options.length === 1 ? options[0].id : null);
+  const [sideId, setSideId] = useState(sides.length === 1 ? sides[0].id : null);
   const [sizeId, setSizeId] = useState();
   const [qty, setQty] = useState(1);
 
@@ -26,10 +33,10 @@ export default function ComboDetail({ combo: raw, byId, onAddLines, onClose }) {
   const sizes = (main?.sizes || []).filter((s) => Number(s.price) > 0);
   useEffect(() => { setSizeId(sizes[0]?.id); }, [mainId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Precio fijo del combo: lo pone el admin y no cambia con el principal, el tamaño ni la adición.
-  const unit = comboPrice(raw);
-  const ready = mainId && (!options.length || optionId);
-  const line = { kind: 'combo', comboId: raw.id, mainId, optionId: options.length ? optionId : undefined, sizeId: sizes.length ? sizeId : undefined };
+  const extra = Number(raw.extra_price) || 0;
+  const ready = mainId && sideId;
+  const line = { kind: 'combo', comboId: raw.id, mainId, sideId, sizeId: sizes.length ? sizeId : undefined };
+  const unit = ready ? linePrice(line, byId, { [raw.id]: raw }) : comboFrom(raw, byId);
 
   const submit = (e) => {
     if (!ready) return;
@@ -50,7 +57,7 @@ export default function ComboDetail({ combo: raw, byId, onAddLines, onClose }) {
         <section className="detail__info">
           <div className="detail__head">
             <h2>🎁 {combo.name}</h2>
-            <div className="big-price"><span dir="ltr">{money(unit)}</span></div>
+            <div className="big-price">{!ready && <small className="from">{t('from')} </small>}<span dir="ltr">{money(unit)}</span></div>
           </div>
           {combo.description && <p className="detail__desc">{combo.description}</p>}
 
@@ -63,6 +70,7 @@ export default function ComboDetail({ combo: raw, byId, onAddLines, onClose }) {
                 <button key={m.id} type="button" className={`opt-item ${on ? 'on' : ''}`} onClick={() => setMainId(m.id)}>
                   {m.images?.[0] ? <img src={imgUrl(m.images[0])} alt="" loading="lazy" /> : <span className="opt-item__ph">🍽️</span>}
                   <span className="opt-item__name">{tm.name}</span>
+                  <b>{money(minPrice(m) + extra)}</b>
                   {on && <IconCheck width={16} />}
                 </button>
               );
@@ -75,31 +83,28 @@ export default function ComboDetail({ combo: raw, byId, onAddLines, onClose }) {
               <div className="opt-row">
                 {sizes.map((s) => (
                   <button key={s.id} type="button" className={`opt ${String(s.id) === String(sizeId) ? 'on' : ''}`} onClick={() => setSizeId(s.id)}>
-                    <span>{tsize(s)}</span>
+                    <span>{tsize(s)}</span><b>{money(priceOf(main, s.id) + extra)}</b>
                   </button>
                 ))}
               </div>
             </>
           )}
 
-          {options.length > 0 && (
-            <>
-              <h4 className="section-title sm">2. {t('combo_side')}</h4>
-              <div className="opt-list">
-                {options.map((o) => {
-                  const on = String(optionId) === String(o.id);
-                  return (
-                    <button key={o.id} type="button" className={`opt-item ${on ? 'on' : ''}`} onClick={() => setOptionId(o.id)}>
-                      <span className="opt-item__ph">🍟</span>
-                      <span className="opt-item__name">{tp(o).name}</span>
-                      <b className="incl">{t('included')}</b>
-                      {on && <IconCheck width={16} />}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
+          <h4 className="section-title sm">2. {t('combo_side')}</h4>
+          <div className="opt-list">
+            {sides.map((s) => {
+              const ts = tp(s);
+              const on = sideId === s.id;
+              return (
+                <button key={s.id} type="button" className={`opt-item ${on ? 'on' : ''}`} onClick={() => setSideId(s.id)}>
+                  {s.images?.[0] ? <img src={imgUrl(s.images[0])} alt="" loading="lazy" /> : <span className="opt-item__ph">🍟</span>}
+                  <span className="opt-item__name">{ts.name}</span>
+                  <b className="incl">{t('included')}</b>
+                  {on && <IconCheck width={16} />}
+                </button>
+              );
+            })}
+          </div>
         </section>
       </div>
 

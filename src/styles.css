@@ -576,7 +576,7 @@ input, textarea { font: inherit; }
 .gps__help { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
 .gps__help p { margin: 0; color: #ffd9a0; }
 
-/* v6: aviso de fuera de horario */
+/* Aviso de fuera de horario */
 .closed-note {
   margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.45;
   background: rgba(247, 168, 75, 0.12); border: 1px solid rgba(247, 168, 75, 0.45); color: var(--text);
