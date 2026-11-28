@@ -18,7 +18,15 @@ export const login = async (pass) => {
   setPass(pass);
 };
 export const loadAll = () => rpc('admin_data');
-export const save = (entity, rec) => rpc('admin_save', { entity, rec });
+// admin_save reemplaza la fila (delete + insert) y la FK banners.combo_id es "on delete set null":
+// al guardar un combo se perdería el enlace del banner, así que se vuelve a enlazar después.
+export const save = async (entity, rec) => {
+  const linked = entity === 'combos' && rec?.id
+    ? ((await rpc('admin_data')).banners || []).filter((b) => b.combo_id === rec.id) : [];
+  const res = await rpc('admin_save', { entity, rec });
+  for (const b of linked) await rpc('admin_save', { entity: 'banners', rec: b });
+  return res;
+};
 export const remove = (entity, id) => rpc('admin_delete', { entity, rec_id: String(id) });
 export const changePassword = (new_pass) => rpc('admin_change_password', { new_pass });
 
