@@ -19,6 +19,7 @@ import {
   IconHome, IconCart, IconReceipt, IconStar, IconSearch, IconClose, IconInstall, IconWhatsApp, IconGlobe, IconCheck,
 } from './components/Icons.jsx';
 import { BUSINESS } from './config.js';
+import SocialLinks from './components/SocialLinks.jsx';
 
 // ---------- estado persistente ----------
 function useStored(key, initial) {
@@ -455,6 +456,7 @@ export default function App() {
             )}
 
             <footer className="foot">
+              <SocialLinks />
               <a href={`https://api.whatsapp.com/send?phone=${BUSINESS.whatsapp}`} target="_blank" rel="noopener noreferrer" dir="ltr"><IconWhatsApp width={18} /> {BUSINESS.whatsappLabel}</a>
               <span>{t('pricesNote')}</span>
             </footer>

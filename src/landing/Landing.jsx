@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useI18n, LANGS } from '../i18n/index.jsx';
+import SocialLinks from '../components/SocialLinks.jsx';
 import './landing.css';
 
 // Landing tipo Linktree para el QR de las mesas: https://hasbi.online/#mesa
@@ -74,7 +75,10 @@ export default function Landing() {
         </nav>
       </main>
 
-      <footer className="lk__foot">Hasbi · San Andrés Isla</footer>
+      <footer className="lk__foot">
+        <SocialLinks />
+        <span>Hasbi · San Andrés Isla</span>
+      </footer>
     </div>
   );
 }

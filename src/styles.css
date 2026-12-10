@@ -394,7 +394,20 @@ input, textarea { font: inherit; }
 }
 .ios-hint span { float: right; color: var(--muted); }
 .foot { margin-top: 36px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-.foot a { display: inline-flex; align-items: center; gap: 6px; color: #4ade80; text-decoration: none; font-weight: 500; font-size: 14px; }
+.foot > a { display: inline-flex; align-items: center; gap: 6px; color: #4ade80; text-decoration: none; font-weight: 500; font-size: 14px; }
+
+/* ---------- Redes sociales (pie de la app y de /#mesa) ---------- */
+.social { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 8px; }
+.social__title { font-size: 11.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.social__row { display: flex; gap: 16px; }
+.social__btn {
+  width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; text-decoration: none;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line);
+  transition: transform 0.2s var(--ease), border-color 0.2s, box-shadow 0.2s;
+}
+.social__btn svg { width: 28px; height: 28px; display: block; }
+.social__btn:hover { transform: translateY(-2px); border-color: rgba(247, 168, 75, 0.45); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+.social__btn:active { transform: scale(0.94); }
 
 /* ---------- Sheets ---------- */
 .sheet-backdrop {

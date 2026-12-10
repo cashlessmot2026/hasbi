@@ -586,3 +586,11 @@ const V8 = {
     lk_google: 'Залиште відгук у Google', lk_googleSub: 'Ваша думка допомагає нам рости', lk_trip: 'Оцініть нас на Tripadvisor', lk_tripSub: 'Розкажіть світу про свої враження' },
 };
 for (const [code, v] of Object.entries(V8)) Object.assign(UI[code], v);
+
+// v9: redes sociales
+const V9 = {
+  es: { followUs: 'Síguenos' }, en: { followUs: 'Follow us' }, de: { followUs: 'Folge uns' },
+  'pt-BR': { followUs: 'Siga-nos' }, it: { followUs: 'Seguici' }, 'ar-LB': { followUs: 'تابعونا' },
+  ar: { followUs: 'تابعنا' }, ru: { followUs: 'Мы в соцсетях' }, uk: { followUs: 'Ми в соцмережах' },
+};
+for (const [code, v] of Object.entries(V9)) if (UI[code]) Object.assign(UI[code], v);

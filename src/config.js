@@ -8,3 +8,10 @@ export const BUSINESS = {
   whatsapp: '573232252945', // +57 323 2252945
   whatsappLabel: '+57 323 225 2945',
 };
+
+// Redes sociales (se muestran al pie de la app y de la landing /#mesa)
+export const SOCIAL = {
+  instagram: 'https://www.instagram.com/hasbi_sanandres/',
+  tiktok: 'https://www.tiktok.com/@hasbi_sanandres',
+  facebook: 'https://www.facebook.com/Hasbicomidalibanesa/',
+};
