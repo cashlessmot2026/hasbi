@@ -1,17 +1,25 @@
 // Seguimiento del pedido: estados, enlace secreto y consulta al servidor.
 
-/** Estados finales: ya no cambian, se deja de consultar. */
+/** Estados finales: ya no cambian, se deja de consultar. En mesa, "sale a mesa" (enviado) es el último paso. */
 export const FINAL = ['entregado', 'rechazado', 'cancelado'];
-export const isFinal = (status) => FINAL.includes(status);
+export const isFinal = (status, type) => FINAL.includes(status) || (type === 'mesa' && status === 'enviado');
 
-/** Pasos de la barra de progreso (el 4.º cambia de nombre según el tipo de entrega). */
+/** Pasos de la barra de progreso. Domicilio y recoger: 5 pasos. En mesa: Recibido → Preparando → Sale a mesa. */
 export const STEPS = ['nuevo', 'confirmado', 'preparando', 'enviado', 'entregado'];
-export const stepIndex = (status) => STEPS.indexOf(status);
+export const MESA_STEPS = ['nuevo', 'preparando', 'enviado'];
+export const stepsFor = (type) => (type === 'mesa' ? MESA_STEPS : STEPS);
+export function stepIndex(status, type) {
+  if (type === 'mesa') {
+    if (status === 'confirmado') return 0;  // por si el admin lo marcó como aceptado
+    if (status === 'entregado') return 2;
+  }
+  return stepsFor(type).indexOf(status);
+}
 /** Clave de traducción del estado; "enviado" depende de domicilio / recoger / mesa. */
 export const statusKey = (status, type) => (status === 'enviado' ? `st_enviado_${type || 'domicilio'}` : `st_${status || 'nuevo'}`);
 
 /** Pedidos de seguimiento activos: con token, sin estado final y de las últimas 24 h. */
-export const isActive = (o) => !!o?.track_token && !isFinal(o.status)
+export const isActive = (o) => !!o?.track_token && !isFinal(o.status, o.order_type)
   && Date.now() - new Date(o.created_at || 0).getTime() < 24 * 3600e3;
 
 /** Token secreto del pedido (128 bits): con código + token se consulta el pedido. */

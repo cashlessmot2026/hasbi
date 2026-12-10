@@ -7,7 +7,7 @@ const NEXT_LABEL = {
   preparando: '👨‍🍳 Ya estamos preparando tu pedido.',
   enviado_domicilio: '🛵 Tu pedido va en camino.',
   enviado_recoger: '🏃 Tu pedido está listo para recoger.',
-  enviado_mesa: '🍽️ Tu pedido va para tu mesa.',
+  enviado_mesa: '🍽️ Tu pedido sale a tu mesa. ¡Buen provecho!',
   entregado: '✅ Tu pedido fue entregado. ¡Buen provecho!',
   cancelado: '❌ Tu pedido fue cancelado.',
 };

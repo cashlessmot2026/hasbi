@@ -6,21 +6,25 @@ import { setOrderStatus } from './api.js';
 
 const PAY = { efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', transferencia: 'Transferencia', tarjeta: 'Tarjeta' };
 const TYPE = { domicilio: '🛵 Domicilio', recoger: '🏃 Recoger', mesa: '🍽️ Mesa' };
-const sentLabel = (type) => (type === 'recoger' ? 'Listo para recoger' : type === 'mesa' ? 'Va a la mesa' : 'En camino');
+const sentLabel = (type) => (type === 'recoger' ? 'Listo para recoger' : type === 'mesa' ? 'Sale a mesa' : 'En camino');
 export const statusLabel = (s, type) => ({
   nuevo: 'Nuevo', confirmado: 'Aceptado', preparando: 'Preparando', enviado: sentLabel(type),
   entregado: 'Entregado', rechazado: 'Rechazado', cancelado: 'Cancelado',
 }[s] || s);
-// Siguiente paso del flujo normal (después de aceptar).
+// Siguiente paso del flujo normal (después de aceptar). En mesa son solo 3 estados: Recibido → Preparando → Sale a mesa.
 const NEXT = { confirmado: 'preparando', preparando: 'enviado', enviado: 'entregado' };
+const MESA_NEXT = { confirmado: 'preparando', preparando: 'enviado' };
+const ALL = ['nuevo', 'confirmado', 'preparando', 'enviado', 'entregado', 'rechazado', 'cancelado'];
+const MESA_ALL = ['nuevo', 'preparando', 'enviado', 'rechazado', 'cancelado'];
 const NEXT_ICON = { preparando: '👨‍🍳', enviado: '🛵', entregado: '✔️' };
+const nextIcon = (s, type) => (s === 'enviado' && type === 'mesa' ? '🍽️' : NEXT_ICON[s]);
 const REASONS = ['No tenemos stock de algún producto', 'La dirección está fuera de nuestra zona de domicilio', 'Estamos cerrados o sin capacidad en este momento'];
 
 const time = (iso) => new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function Orders({ orders, onRefresh, onChanged, flash, alerts, onAlerts }) {
   const [filter, setFilter] = useState('activos');
-  const list = orders.filter((o) => filter === 'todos' || !isFinal(o.status));
+  const list = orders.filter((o) => filter === 'todos' || !isFinal(o.status, o.order_type));
   const pending = orders.filter((o) => o.status === 'nuevo').length;
   return (
     <section>
@@ -53,6 +57,8 @@ function OrderCard({ o, onChanged, flash }) {
   const status = o.status || 'nuevo';
   const link = o.track_token ? trackUrl(o.order_code, o.track_token) : null;
   const phone = waPhone(o.customer_phone);
+  const mesa = o.order_type === 'mesa';
+  const next = (mesa ? MESA_NEXT : NEXT)[status];
 
   const change = async (next, note = null) => {
     setBusy(true);
@@ -86,7 +92,8 @@ function OrderCard({ o, onChanged, flash }) {
 
       {status === 'nuevo' && !rejecting && (
         <div className="arow astatus-actions">
-          <button className="abtn primary" disabled={busy} onClick={() => change('confirmado')}>✅ Aceptar</button>
+          {/* En mesa no hay paso "Aceptado": aceptar = empezar a preparar */}
+          <button className="abtn primary" disabled={busy} onClick={() => change(mesa ? 'preparando' : 'confirmado')}>{mesa ? '👨‍🍳 Aceptar y preparar' : '✅ Aceptar'}</button>
           <button className="abtn danger" disabled={busy} onClick={() => setRejecting(true)}>✖ Rechazar</button>
         </div>
       )}
@@ -103,10 +110,10 @@ function OrderCard({ o, onChanged, flash }) {
           </div>
         </div>
       )}
-      {NEXT[status] && (
+      {next && (
         <div className="arow astatus-actions">
-          <button className="abtn primary" disabled={busy} onClick={() => change(NEXT[status])}>
-            {NEXT_ICON[NEXT[status]]} Marcar: {statusLabel(NEXT[status], o.order_type)}
+          <button className="abtn primary" disabled={busy} onClick={() => change(next)}>
+            {nextIcon(next, o.order_type)} Marcar: {statusLabel(next, o.order_type)}
           </button>
         </div>
       )}
@@ -123,7 +130,7 @@ function OrderCard({ o, onChanged, flash }) {
           {!link && o.ticket_url && <a className="abtn sm" href={o.ticket_url} target="_blank" rel="noopener noreferrer">🎟️ Ticket</a>}
           <select className="asel-status" value={status} disabled={busy} aria-label="Cambiar estado"
             onChange={(e) => (e.target.value === 'rechazado' ? setRejecting(true) : change(e.target.value))}>
-            {['nuevo', 'confirmado', 'preparando', 'enviado', 'entregado', 'rechazado', 'cancelado'].map((s) => (
+            {(mesa && !['confirmado', 'entregado'].includes(status) ? MESA_ALL : ALL).map((s) => (
               <option key={s} value={s}>{statusLabel(s, o.order_type)}</option>
             ))}
           </select>

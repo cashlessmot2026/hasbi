@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { money } from '../lib/format.js';
 import { renderTicket } from '../lib/ticket.js';
 import { whatsappUrl } from '../lib/whatsapp.js';
-import { STEPS, stepIndex, statusKey, isFinal, trackUrl } from '../lib/orders.js';
+import { stepsFor, stepIndex, statusKey, isFinal, trackUrl } from '../lib/orders.js';
 import { useI18n } from '../i18n/index.jsx';
 import { IconBack, IconDownload, IconShare, IconWhatsApp } from './Icons.jsx';
 
@@ -16,7 +16,9 @@ export default function OrderTracker({ order, sync, itemName, onBack, onNewOrder
   const status = order.status || 'nuevo';
   const type = order.order_type || 'domicilio';
   const stopped = status === 'rechazado' || status === 'cancelado';
-  const idx = stepIndex(status);
+  const steps = stepsFor(type);
+  const idx = stepIndex(status, type);
+  const finished = isFinal(status, type) && !stopped; // entregado (o "sale a mesa" en mesa)
   const sKey = statusKey(status, type);
   const link = order.track_token ? trackUrl(order.order_code, order.track_token) : null;
   const time = (iso) => (iso ? new Date(iso).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }) : '');
@@ -43,7 +45,7 @@ export default function OrderTracker({ order, sync, itemName, onBack, onNewOrder
         <h1 className="page-title">{t('tr_title')}</h1>
       </div>
 
-      <div className={`track__card ${stopped ? 'is-stopped' : ''} ${status === 'entregado' ? 'is-done' : ''}`}>
+      <div className={`track__card ${stopped ? 'is-stopped' : ''} ${finished ? 'is-done' : ''}`}>
         <div className="track__top">
           <b dir="ltr">{order.order_code}</b>
           <span className="muted">{order.date_label}</span>
@@ -59,22 +61,22 @@ export default function OrderTracker({ order, sync, itemName, onBack, onNewOrder
         </div>
 
         {!stopped && (
-          <ol className="track__steps" style={{ '--p': Math.max(0, idx) / (STEPS.length - 1) }}>
-            {STEPS.map((s, i) => (
-              <li key={s} className={i < idx || status === 'entregado' ? 'done' : i === idx ? 'now' : ''}>
-                <i>{i < idx || status === 'entregado' ? '✓' : i + 1}</i>
+          <ol className="track__steps" style={{ '--p': Math.max(0, idx) / (steps.length - 1), '--n': steps.length }}>
+            {steps.map((s, i) => (
+              <li key={s} className={i < idx || finished ? 'done' : i === idx ? 'now' : ''}>
+                <i>{i < idx || finished ? '✓' : i + 1}</i>
                 <span>{t(statusKey(s, type))}</span>
               </li>
             ))}
           </ol>
         )}
 
-        {!isFinal(status) && order.track_token && (
+        {!isFinal(status, type) && order.track_token && (
           <p className={`track__live ${sync?.offline ? 'off' : ''}`}>
             <i />{sync?.offline ? t('tr_offline') : `${t('tr_live')}${sync?.at ? ` · ${t('tr_updated', { t: time(sync.at) })}` : ''}`}
           </p>
         )}
-        {!isFinal(status) && <p className="track__keep">{t('tr_keep')}</p>}
+        {!isFinal(status, type) && <p className="track__keep">{t('tr_keep')}</p>}
       </div>
 
       <div className="track__card">
@@ -109,7 +111,7 @@ export default function OrderTracker({ order, sync, itemName, onBack, onNewOrder
           <IconWhatsApp width={18} /> {t('tr_contact')}
         </a>
       </div>
-      {isFinal(status) && <button className="btn-primary block" onClick={onNewOrder}>{t('tr_newOrder')}</button>}
+      {isFinal(status, type) && <button className="btn-primary block" onClick={onNewOrder}>{t('tr_newOrder')}</button>}
       {msg && <div className="toast" role="status">{msg}</div>}
     </section>
   );

@@ -599,12 +599,12 @@ input, textarea { font: inherit; }
 .track__card.is-stopped .track__emoji { background: rgba(238, 90, 111, 0.16); }
 .track__card.is-done .track__emoji { background: rgba(74, 222, 128, 0.16); }
 .track__reason { color: #ff9aa8 !important; font-weight: 600; }
-.track__steps { --p: 0; position: relative; list-style: none; margin: 22px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
+.track__steps { --p: 0; --n: 5; position: relative; list-style: none; margin: 22px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
 .track__steps::before, .track__steps::after {
-  content: ''; position: absolute; top: 14px; inset-inline-start: 10%; height: 4px; border-radius: 2px;
+  content: ''; position: absolute; top: 14px; inset-inline-start: calc(50% / var(--n)); height: 4px; border-radius: 2px;
 }
-.track__steps::before { width: 80%; background: rgba(255, 255, 255, 0.1); }
-.track__steps::after { width: calc(80% * var(--p)); background: var(--grad); transition: width 0.8s var(--ease); }
+.track__steps::before { width: calc(100% - 100% / var(--n)); background: rgba(255, 255, 255, 0.1); }
+.track__steps::after { width: calc((100% - 100% / var(--n)) * var(--p)); background: var(--grad); transition: width 0.8s var(--ease); }
 .track__steps li { position: relative; z-index: 1; display: grid; justify-items: center; gap: 6px; text-align: center; }
 .track__steps i {
   width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700;

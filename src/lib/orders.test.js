@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { statusKey, isActive, isFinal, stepIndex, newToken } from './orders.js';
+import { statusKey, isActive, isFinal, stepIndex, stepsFor, newToken } from './orders.js';
 import { buildCustomerMessage, waPhone } from './whatsapp.js';
 
 const order = {
@@ -23,6 +23,15 @@ describe('estados del pedido', () => {
     expect(isActive({ track_token: 'x', status: 'nuevo', created_at: '2020-01-01T00:00:00Z' })).toBe(false);
     expect(isFinal('rechazado')).toBe(true);
     expect(stepIndex('enviado')).toBe(3);
+  });
+  it('en mesa solo hay 3 pasos: Recibido → Preparando → Sale a mesa (final)', () => {
+    expect(stepsFor('mesa')).toEqual(['nuevo', 'preparando', 'enviado']);
+    expect(stepIndex('preparando', 'mesa')).toBe(1);
+    expect(stepIndex('confirmado', 'mesa')).toBe(0);
+    expect(isFinal('enviado', 'mesa')).toBe(true);
+    expect(isFinal('enviado', 'domicilio')).toBe(false);
+    expect(stepsFor('recoger')).toHaveLength(5);
+    expect(isActive({ track_token: 'x', status: 'enviado', order_type: 'mesa', created_at: new Date().toISOString() })).toBe(false);
   });
   it('el token tiene 32 caracteres hexadecimales y no se repite', () => {
     const a = newToken();
