@@ -563,3 +563,26 @@ const V7 = {
   },
 };
 for (const [code, v] of Object.entries(V7)) Object.assign(UI[code], v);
+
+// v8: landing de las mesas (/#mesa)
+const V8 = {
+  es: { lk_hi: '¡Bienvenido! ¿Qué quieres hacer?', lk_menu: 'Ver el menú', lk_menuSub: 'Pide directo desde tu mesa',
+    lk_google: 'Déjanos tu reseña en Google', lk_googleSub: 'Tu opinión nos ayuda a crecer', lk_trip: 'Opina en Tripadvisor', lk_tripSub: 'Cuéntale al mundo tu experiencia' },
+  en: { lk_hi: 'Welcome! What would you like to do?', lk_menu: 'See the menu', lk_menuSub: 'Order right from your table',
+    lk_google: 'Leave us a Google review', lk_googleSub: 'Your feedback helps us grow', lk_trip: 'Review us on Tripadvisor', lk_tripSub: 'Tell the world about your experience' },
+  de: { lk_hi: 'Willkommen! Was möchtest du tun?', lk_menu: 'Speisekarte ansehen', lk_menuSub: 'Bestelle direkt von deinem Tisch',
+    lk_google: 'Bewerte uns bei Google', lk_googleSub: 'Deine Meinung hilft uns zu wachsen', lk_trip: 'Bewerte uns auf Tripadvisor', lk_tripSub: 'Erzähl der Welt von deinem Besuch' },
+  'pt-BR': { lk_hi: 'Bem-vindo! O que você quer fazer?', lk_menu: 'Ver o cardápio', lk_menuSub: 'Peça direto da sua mesa',
+    lk_google: 'Deixe sua avaliação no Google', lk_googleSub: 'Sua opinião nos ajuda a crescer', lk_trip: 'Avalie no Tripadvisor', lk_tripSub: 'Conte ao mundo como foi sua experiência' },
+  it: { lk_hi: 'Benvenuto! Cosa vuoi fare?', lk_menu: 'Vedi il menù', lk_menuSub: 'Ordina direttamente dal tuo tavolo',
+    lk_google: 'Lasciaci una recensione su Google', lk_googleSub: 'La tua opinione ci aiuta a crescere', lk_trip: 'Recensiscici su Tripadvisor', lk_tripSub: 'Racconta al mondo la tua esperienza' },
+  'ar-LB': { lk_hi: 'أهلا وسهلا! شو بدّك تعمل؟', lk_menu: 'شوف المنيو', lk_menuSub: 'اطلب من عطاولتك',
+    lk_google: 'اكتبلنا رأيك عغوغل', lk_googleSub: 'رأيك بيساعدنا نكبر', lk_trip: 'قيّمنا عتريب أدفايزر', lk_tripSub: 'خبّر العالم عن تجربتك' },
+  ar: { lk_hi: 'أهلاً بك! ماذا تريد أن تفعل؟', lk_menu: 'عرض القائمة', lk_menuSub: 'اطلب مباشرة من طاولتك',
+    lk_google: 'اترك لنا تقييماً على Google', lk_googleSub: 'رأيك يساعدنا على النمو', lk_trip: 'قيّمنا على Tripadvisor', lk_tripSub: 'أخبر العالم عن تجربتك' },
+  ru: { lk_hi: 'Добро пожаловать! Что хотите сделать?', lk_menu: 'Открыть меню', lk_menuSub: 'Заказывайте прямо со своего стола',
+    lk_google: 'Оставьте отзыв в Google', lk_googleSub: 'Ваше мнение помогает нам расти', lk_trip: 'Оцените нас на Tripadvisor', lk_tripSub: 'Расскажите миру о своих впечатлениях' },
+  uk: { lk_hi: 'Ласкаво просимо! Що бажаєте зробити?', lk_menu: 'Відкрити меню', lk_menuSub: 'Замовляйте прямо зі свого столу',
+    lk_google: 'Залиште відгук у Google', lk_googleSub: 'Ваша думка допомагає нам рости', lk_trip: 'Оцініть нас на Tripadvisor', lk_tripSub: 'Розкажіть світу про свої враження' },
+};
+for (const [code, v] of Object.entries(V8)) Object.assign(UI[code], v);

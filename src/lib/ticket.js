@@ -68,7 +68,12 @@ function paint(ctx, order, H) {
     ctx.restore();
 
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-    ctx.font = `800 56px ${FONT}`; ctx.fillText(BUSINESS.name, W / 2, top + 76);
+    if (LOGO.img) {
+      const lh = 70, lw = lh * LOGO.img.width / LOGO.img.height;
+      ctx.drawImage(LOGO.img, W / 2 - lw / 2, top + 16, lw, lh);
+    } else {
+      ctx.font = `800 56px ${FONT}`; ctx.fillText(BUSINESS.name, W / 2, top + 76);
+    }
     ctx.font = `500 16px ${FONT}`; ctx.fillText(BUSINESS.tagline.toUpperCase().split('').join(' '), W / 2, top + 106);
     const pillW = 290;
     ctx.fillStyle = 'rgba(23,24,39,.88)'; roundRect(ctx, W / 2 - pillW / 2, top + 128, pillW, 40, 20); ctx.fill();
@@ -181,9 +186,18 @@ function paint(ctx, order, H) {
 }
 
 /** Dibuja el ticket del pedido y devuelve un Blob PNG. */
+// Logo blanco para la cabecera del ticket (si no carga, se escribe el nombre).
+const LOGO = { img: null };
+const loadLogo = () => LOGO.img ? Promise.resolve() : new Promise((res) => {
+  const img = new Image();
+  img.onload = () => { LOGO.img = img; res(); };
+  img.onerror = () => res();
+  img.src = `${import.meta.env.BASE_URL}brand/logo-white.png`;
+});
+
 export async function renderTicket(order) {
   try {
-    await Promise.all([document.fonts?.load('800 20px Poppins'), document.fonts?.load('500 16px Poppins')]);
+    await Promise.all([document.fonts?.load('800 20px Poppins'), document.fonts?.load('500 16px Poppins'), loadLogo()]);
   } catch {}
   const measure = document.createElement('canvas').getContext('2d');
   const H = Math.ceil(paint(measure, order, null));

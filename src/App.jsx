@@ -152,6 +152,14 @@ export default function App() {
     window.addEventListener('online', tick);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('online', tick); };
   }, [syncOrders, trackCode]);
+  // Llegó desde la landing de las mesas (?mesa=1): el pedido queda como "En mesa".
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    if (!p.has('mesa')) return;
+    setCustomer((c) => ({ ...EMPTY_CUSTOMER, ...c, type: 'mesa' }));
+    p.delete('mesa');
+    window.history.replaceState(null, '', window.location.pathname + (p.toString() ? `?${p}` : ''));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Al abrir: enlace del ticket (?pedido=…&k=…) o el último pedido activo.
   useEffect(() => {
     const link = trackFromUrl();
@@ -335,7 +343,7 @@ export default function App() {
                     {installEvt ? (
                       <button className="install" onClick={install}><IconInstall width={18} /> {t('install')}</button>
                     ) : <span>{t('hello')}</span>}
-                    <div className="logo-badge">H</div>
+                    <div className="logo-badge"><img src={`${import.meta.env.BASE_URL}brand/h-white.png`} alt="" /></div>
                   </div>
                 </>
               )}
@@ -344,7 +352,7 @@ export default function App() {
             {!q && (
               <>
                 <div className="brand">
-                  <h1>{BUSINESS.name}</h1>
+                  <h1><img className="brand__logo" src={`${import.meta.env.BASE_URL}brand/logo-white.png`} alt={BUSINESS.name} width="900" height="453" /></h1>
                   <p>{lang === 'es' ? BUSINESS.tagline : t('tagline')}</p>
                 </div>
                 {menu.banners?.length

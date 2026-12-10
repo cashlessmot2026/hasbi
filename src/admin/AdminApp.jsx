@@ -38,7 +38,7 @@ function Login({ onOk }) {
   return (
     <div className="alogin">
       <form onSubmit={submit} className="alogin__card">
-        <div className="alogo">H</div>
+        <img className="alogin__logo" src={`${import.meta.env.BASE_URL}brand/logo-white.png`} alt="Hasbi" />
         <h1>Panel de administración</h1>
         <p>Ingresa la clave para continuar</p>
         <input type="password" inputMode="numeric" autoComplete="current-password" autoFocus value={pin}
@@ -114,7 +114,7 @@ function Panel({ onLogout }) {
   return (
     <div className="admin">
       <aside className="aside">
-        <div className="aside__brand"><div className="alogo sm">H</div><div><b>{data.settings?.business_name}</b><small>Administración</small></div></div>
+        <div className="aside__brand"><div className="alogo sm"><img src={`${import.meta.env.BASE_URL}brand/h-white.png`} alt="" /></div><div><b>{data.settings?.business_name}</b><small>Administración</small></div></div>
         <nav>
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>

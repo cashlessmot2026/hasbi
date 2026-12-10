@@ -9,8 +9,13 @@ registerSW({ immediate: true });
 
 const root = createRoot(document.getElementById('root'));
 const isAdmin = /\/admin\/?$/.test(location.pathname) || location.hash.startsWith('#/admin');
+const isLanding = /^#\/?mesa\b/i.test(location.hash); // QR de las mesas: https://hasbi.online/#mesa
 
-if (isAdmin) {
+if (isLanding) {
+  import('./landing/Landing.jsx').then(({ default: Landing }) =>
+    root.render(<React.StrictMode><I18nProvider><Landing /></I18nProvider></React.StrictMode>)
+  );
+} else if (isAdmin) {
   // Panel oculto: solo se descarga al entrar a /admin
   import('./admin/AdminApp.jsx').then(({ default: AdminApp }) =>
     root.render(<React.StrictMode><AdminApp /></React.StrictMode>)
