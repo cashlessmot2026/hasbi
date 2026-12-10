@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { money } from '../lib/format.js';
 import { useI18n } from '../i18n/index.jsx';
-import { IconBack, IconPin, IconWhatsApp } from './Icons.jsx';
+import { IconBack, IconPin, IconCheck } from './Icons.jsx';
 
 const TYPES = ['domicilio', 'recoger', 'mesa'];
 export const PAYMENTS = [
@@ -195,8 +195,8 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
           <strong>{money(total)}</strong>
         </div>
         <button type="submit" className={`btn-primary lg ${orderOpen ? '' : 'is-closed'}`} disabled={busy || !orderOpen}>
-          {busy ? <span className="spinner" /> : <IconWhatsApp width={20} />}
-          {busy ? t('generating') : orderOpen ? t('finish') : t('closed_btn')}
+          {busy ? <span className="spinner" /> : <IconCheck width={20} />}
+          {busy ? t('sending') : orderOpen ? t('finish') : t('closed_btn')}
         </button>
       </div>
     </form>

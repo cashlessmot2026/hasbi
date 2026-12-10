@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { imgUrl, money } from '../lib/format.js';
-import { login, loadAll, save, remove, changePassword, getPass, setPass } from './api.js';
+import { login, loadAll, loadOrders, save, remove, changePassword, getPass, setPass } from './api.js';
+import Orders from './Orders.jsx';
 import { ProductEditor, CategoryEditor, BannerEditor, LocationEditor, ComboEditor, MapPreview, Field } from './editors.jsx';
 import { minPrice } from '../lib/pricing.js';
 import './admin.css';
@@ -15,7 +16,6 @@ const TABS = [
   { id: 'orders', label: 'Pedidos', icon: '🧾' },
   { id: 'security', label: 'Clave', icon: '🔒' },
 ];
-const PAY = { efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', transferencia: 'Transferencia', tarjeta: 'Tarjeta' };
 
 export default function AdminApp() {
   const [authed, setAuthed] = useState(!!getPass());
@@ -67,6 +67,38 @@ function Panel({ onLogout }) {
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { history.replaceState(null, '', `#${tab}`); }, [tab]);
 
+  // ---------- pedidos en vivo: ya no llegan por WhatsApp, así que se consultan cada 15 s ----------
+  const seen = useRef(null); // ids de pedidos ya vistos (null = primera carga, no avisar)
+  const [alerts, setAlerts] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  const enableAlerts = async () => {
+    beep(); // el navegador solo permite sonido después de un toque: este lo habilita
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission().catch(() => {});
+    setAlerts(true);
+  };
+  useEffect(() => {
+    if (!data) return;
+    const ids = new Set(data.orders.map((o) => o.id));
+    if (seen.current) {
+      const fresh = data.orders.filter((o) => !seen.current.has(o.id) && o.status === 'nuevo');
+      if (fresh.length) {
+        beep();
+        flash(`🔔 ${fresh.length === 1 ? `Pedido nuevo ${fresh[0].order_code}` : `${fresh.length} pedidos nuevos`}`);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try { new Notification('Hasbi · Pedido nuevo', { body: fresh.map((o) => `${o.order_code} · ${o.customer_name} · ${money(o.total)}`).join(' | '), tag: 'hasbi-order' }); } catch {}
+        }
+      }
+    }
+    seen.current = ids;
+  }, [data?.orders]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const id = setInterval(async () => {
+      try { const r = await loadOrders(); setData((d) => (d ? { ...d, orders: r.orders || [] } : d)); } catch {}
+    }, 15000);
+    return () => clearInterval(id);
+  }, []);
+  const newCount = (data?.orders || []).filter((o) => o.status === 'nuevo').length;
+  useEffect(() => { document.title = newCount ? `(${newCount}) Hasbi · Admin` : 'Hasbi · Admin'; }, [newCount]);
+
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 2200); };
   const saved = (m = 'Guardado ✓') => { setEdit(null); flash(m); refresh(); };
   const quick = async (entity, rec, m) => { try { await save(entity, rec); flash(m); refresh(); } catch (e) { flash(`⚠️ ${e.message}`); } };
@@ -89,7 +121,7 @@ function Panel({ onLogout }) {
               <span>{t.icon}</span>{t.label}
               {t.id === 'products' && <i>{data.products.length}</i>}
               {t.id === 'combos' && data.combos && <i>{data.combos.length}</i>}
-              {t.id === 'orders' && <i>{data.orders.length}</i>}
+              {t.id === 'orders' && newCount > 0 && <i className="anew">{newCount}</i>}
             </button>
           ))}
         </nav>
@@ -214,32 +246,8 @@ function Panel({ onLogout }) {
         {tab === 'settings' && <Settings settings={data.settings} onSaved={() => saved('Datos del negocio guardados ✓')} />}
 
         {tab === 'orders' && (
-          <section>
-            <Head title="Pedidos" sub="Últimos 100 pedidos recibidos" action={<button className="abtn" onClick={refresh}>↻ Actualizar</button>} />
-            <div className="aorders">
-              {data.orders.map((o) => (
-                <article key={o.id} className="aorder">
-                  <header><b>{o.order_code}</b><span>{new Date(o.created_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}</span></header>
-                  <p><b>{o.customer_name}</b> · {o.customer_phone || '—'} · {o.order_type}{o.payment_method && ` · ${PAY[o.payment_method] || o.payment_method}`}{o.language && o.language !== 'es' && ` · 🌐 ${o.language}`}</p>
-                  {o.address && <p className="amuted">{o.address}</p>}
-                  <ul className="aitems">
-                    {(o.items || []).map((i, n) => (
-                      <li key={n}>{i.qty}× {i.kind === 'combo' && '🎁 '}{i.name}{i.options?.length > 0 && <small> — {i.options.join(' · ')}</small>}</li>
-                    ))}
-                  </ul>
-                  <footer>
-                    <b className="aprice">{money(o.total)}</b>
-                    <div className="arow">
-                      {o.maps_url && <a className="abtn sm" href={o.maps_url} target="_blank" rel="noopener noreferrer">📍 Mapa</a>}
-                      {o.ticket_url && <a className="abtn sm" href={o.ticket_url} target="_blank" rel="noopener noreferrer">🎟️ Ticket</a>}
-                      {o.customer_phone && <a className="abtn sm" href={`https://api.whatsapp.com/send?phone=${o.customer_phone.replace(/\D/g, '').replace(/^(?!57)(\d{10})$/, '57$1')}`} target="_blank" rel="noopener noreferrer">💬 Cliente</a>}
-                    </div>
-                  </footer>
-                </article>
-              ))}
-              {!data.orders.length && <p className="aempty">Aún no hay pedidos.</p>}
-            </div>
-          </section>
+          <Orders orders={data.orders} onRefresh={refresh} flash={flash} alerts={alerts} onAlerts={enableAlerts}
+            onChanged={(o) => setData((d) => ({ ...d, orders: d.orders.map((x) => (x.id === o.id ? o : x)) }))} />
         )}
 
         {tab === 'security' && <Security onDone={(m) => flash(m)} />}
@@ -337,4 +345,20 @@ function Security({ onDone }) {
       </form>
     </section>
   );
+}
+
+// Aviso sonoro corto (dos tonos) para pedidos nuevos.
+let audioCtx;
+function beep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume?.();
+    [880, 1175].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const t0 = audioCtx.currentTime + i * 0.18;
+      o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.18);
+    });
+  } catch {}
 }

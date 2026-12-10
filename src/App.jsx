@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadMenu, uploadTicket, saveOrder } from './lib/supabase.js';
+import { supabase, loadMenu, uploadTicket, saveOrder } from './lib/supabase.js';
 import { CATEGORIES, PRODUCTS } from './data/menu.js';
 import { money, imgUrl, orderCode, dateLabel } from './lib/format.js';
 import { renderTicket } from './lib/ticket.js';
-import { buildMessage, whatsappUrl } from './lib/whatsapp.js';
+import { newToken, fetchOrder, trackFromUrl, isActive, statusKey } from './lib/orders.js';
 import { useMotion } from './lib/motion.js';
 import { useI18n, LANGS } from './i18n/index.jsx';
 import ProductCard from './components/ProductCard.jsx';
@@ -11,7 +11,7 @@ import ProductDetail from './components/ProductDetail.jsx';
 import CartView from './components/CartView.jsx';
 import CheckoutView from './components/CheckoutView.jsx';
 import UpsellSheet from './components/UpsellSheet.jsx';
-import TicketModal from './components/TicketModal.jsx';
+import OrderTracker from './components/OrderTracker.jsx';
 import ComboDetail, { comboFrom, comboAvailable } from './components/ComboDetail.jsx';
 import { useOrderTime, isOrderTime } from './lib/hours.js';
 import { resolveLines, migrateCart, makeLine, addonPrice, addonSizeId, sizeOf } from './lib/pricing.js';
@@ -47,7 +47,7 @@ const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').mat
 export default function App() {
   const { t, tp, tc, tsize, lang, setLang, meta } = useI18n();
   const [menu, setMenu] = useState({ categories: CATEGORIES, products: PRODUCTS, source: 'local', banners: [], locations: [], combos: [] });
-  const [view, setView] = useState('home'); // home | cart | checkout | orders | favs
+  const [view, setView] = useState('home'); // home | cart | checkout | orders | favs | track
   const [cat, setCat] = useState('all');
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -63,7 +63,8 @@ export default function App() {
   const [upsellAdded, setUpsellAdded] = useState(0);
   const [langOpen, setLangOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
+  const [trackCode, setTrackCode] = useState(null);             // pedido abierto en el ticket digital
+  const [sync, setSync] = useState({ at: 0, offline: false });    // última consulta del estado
   const [toast, setToast] = useState(null);
   const [installEvt, setInstallEvt] = useState(null);
   const [showIosHint, setShowIosHint] = useState(false);
@@ -94,8 +95,8 @@ export default function App() {
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [view]);
   useEffect(() => {
-    document.body.style.overflow = detail || comboDetail || upsell || result || langOpen ? 'hidden' : '';
-  }, [detail, comboDetail, upsell, result, langOpen]);
+    document.body.style.overflow = detail || comboDetail || upsell || langOpen ? 'hidden' : '';
+  }, [detail, comboDetail, upsell, langOpen]);
 
   const byId = useMemo(() => Object.fromEntries(menu.products.map((p) => [p.id, p])), [menu.products]);
   const combosById = useMemo(() => Object.fromEntries((menu.combos || []).map((c) => [c.id, c])), [menu.combos]);
@@ -112,6 +113,61 @@ export default function App() {
   const comboQty = (comboId) => cartLines.reduce((s, l) => s + (l.kind === 'combo' && l.comboId === comboId ? l.qty : 0), 0);
 
   const flash = (msg) => { setToast(msg); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(null), 1800); };
+
+  // ---------- seguimiento del pedido (ticket digital) ----------
+  // El pedido queda en localStorage (hasbi.orders) con su token: aunque el cliente cierre la app,
+  // al volver se consulta el estado. Mientras la app está abierta se consulta cada 10 s.
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const openTrack = (code) => { setTrackCode(code); setView('track'); };
+  const syncOrders = useCallback(async (extra) => {
+    const list = historyRef.current.filter((o) => o.track_token && (isActive(o) || o.order_code === extra));
+    if (!list.length) return;
+    try {
+      const res = await Promise.all(list.map((o) => fetchOrder(supabase, o.order_code, o.track_token)));
+      const changed = new Map();
+      list.forEach((o, i) => {
+        const r = res[i];
+        if (r && (r.status !== o.status || r.status_note !== o.status_note)) changed.set(o.order_code, r);
+      });
+      if (changed.size) {
+        setHistory((h) => h.map((o) => {
+          const r = changed.get(o.order_code);
+          return r ? { ...o, status: r.status, status_note: r.status_note, status_at: r.status_at } : o;
+        }));
+        const [code, r] = [...changed][0];
+        const o = list.find((x) => x.order_code === code);
+        if (o.status) { flash(`${code}: ${t(statusKey(r.status, o.order_type))}`); navigator.vibrate?.(200); }
+      }
+      setSync({ at: Date.now(), offline: false });
+    } catch {
+      setSync((s) => ({ ...s, offline: true }));
+    }
+  }, [setHistory, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') syncOrders(trackCode); };
+    tick();
+    const id = setInterval(tick, 10000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('online', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('online', tick); };
+  }, [syncOrders, trackCode]);
+  // Al abrir: enlace del ticket (?pedido=…&k=…) o el último pedido activo.
+  useEffect(() => {
+    const link = trackFromUrl();
+    if (!link) {
+      const active = historyRef.current.find(isActive);
+      if (active) openTrack(active.order_code);
+      return;
+    }
+    window.history.replaceState(null, '', window.location.pathname); // el pedido ya queda guardado en el celular
+    fetchOrder(supabase, link.code, link.token).then((r) => {
+      if (!r) return flash(t('tr_notFound'));
+      const entry = { ...r, track_token: link.token, date_label: dateLabel(new Date(r.created_at)) };
+      setHistory((h) => [entry, ...h.filter((o) => o.order_code !== r.order_code)].slice(0, 30));
+      openTrack(r.order_code);
+    }).catch(() => flash(t('tr_offline')));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flyToCart = (from, src) => {
     const to = cartBtn.current; if (!from || !to || !src) return;
@@ -179,7 +235,7 @@ export default function App() {
   }, [cartLines, byId, upsellPool]); // eslint-disable-line react-hooks/exhaustive-deps
   const pairingsFor = (p) => upsellPool.filter((x) => x.id !== p.id).slice(0, 5);
 
-  // ---------- flujo: carrito → sugerencias → datos de entrega → WhatsApp ----------
+  // ---------- flujo: carrito → sugerencias → datos de entrega → ticket digital ----------
   const openUpsell = () => { if (!isOrderTime()) return flash(t('closed_short')); setUpsellAdded(0); setUpsell(true); };
   const upsellAdd = (s, el) => { add(s.product, el, 1, s.sizeId); setUpsellAdded((n) => n + 1); };
   const goCheckout = () => { setUpsell(false); setView('checkout'); };
@@ -187,14 +243,11 @@ export default function App() {
   const finalize = async (loc) => {
     if (!isOrderTime()) return flash(t('closed_short')); // por si el horario terminó con el formulario abierto
     setBusy(true);
-    // Se abre la pestaña dentro del gesto del usuario para evitar el bloqueo de ventanas emergentes.
-    const win = isStandalone() ? null : window.open('', '_blank');
-    if (win) win.document.write('<p style="font:16px system-ui;padding:24px">WhatsApp…</p>');
-
     const delivery = customer.type === 'domicilio';
     const cash = customer.payment === 'efectivo' ? Number(String(customer.cashWith).replace(/\D/g, '')) || null : null;
     const order = {
       order_code: orderCode(),
+      track_token: newToken(),
       date_label: dateLabel(),
       customer_name: customer.name.trim(),
       customer_phone: customer.phone.trim(),
@@ -208,7 +261,7 @@ export default function App() {
       cash_with: cash && cash >= total ? cash : null,
       notes: customer.notes.trim() || null,
       language: lang,
-      // Los productos se envían en español: el pedido lo lee el restaurante.
+      // Los productos se guardan en español: el pedido lo lee el restaurante.
       items: resolveLines(cartLines, byId, combosById).map(({ line, price, name, options }) => {
         const { key, qty, ...config } = line;
         return {
@@ -220,26 +273,23 @@ export default function App() {
       ticket_url: null,
     };
     try {
-      const blob = await renderTicket(order);
-      try { order.ticket_url = await uploadTicket(blob, order.order_code); } catch (e) { console.warn('[Hasbi] ticket no subido:', e?.message); }
-      const waUrl = whatsappUrl(buildMessage({ ...order, language_label: meta.sub || meta.label }));
+      // La imagen del ticket es un extra para el restaurante: si falla, el pedido sigue.
+      try { order.ticket_url = await uploadTicket(await renderTicket(order), order.order_code); }
+      catch (e) { console.warn('[Hasbi] ticket no subido:', e?.message); }
       const { date_label, ...row } = order;
-      saveOrder(row).catch((e) => console.warn('[Hasbi] pedido no guardado:', e?.message));
-
-      if (win) win.location.href = waUrl; else window.location.href = waUrl;
-
-      setHistory((h) => [{ ...order, waUrl, created_at: new Date().toISOString() }, ...h].slice(0, 30));
-      setCart([]);
-      setCustomer((c) => ({ ...c, notes: '', cashWith: '' }));
-      setResult({ blob, waUrl, order });
-      setView('orders');
+      await saveOrder(row); // el pedido ahora llega al restaurante solo por aquí: debe guardarse sí o sí
     } catch (e) {
-      win?.close();
-      flash(t('ticketError'));
-      console.error(e);
-    } finally {
+      console.error('[Hasbi] pedido no guardado:', e);
+      flash(t('sendError'));
       setBusy(false);
+      return;
     }
+    setHistory((h) => [{ ...order, status: 'nuevo', created_at: new Date().toISOString() }, ...h].slice(0, 30));
+    setCart([]);
+    setCustomer((c) => ({ ...c, notes: '', cashWith: '' }));
+    setSync({ at: Date.now(), offline: false });
+    openTrack(order.order_code);
+    setBusy(false);
   };
 
   const install = async () => {
@@ -250,10 +300,20 @@ export default function App() {
   };
 
   const catName = (id) => tc(menu.categories.find((c) => c.id === id));
+  const itemName = (i) => (!i.kind && byId[i.id] ? tp(byId[i.id]).name : i.name); // los pedidos con opciones guardan el nombre completo
+  const trackOrder = history.find((o) => o.order_code === trackCode);
+  const activeOrder = history.find(isActive);
 
   return (
     <div className="app">
       <main className="screen">
+        {activeOrder && view !== 'track' && view !== 'checkout' && (
+          <button className={`live-pill st-${activeOrder.status || 'nuevo'}`} onClick={() => openTrack(activeOrder.order_code)}>
+            <i />
+            <span>{t('tr_active', { code: activeOrder.order_code })}</span>
+            <b>{t(statusKey(activeOrder.status || 'nuevo', activeOrder.order_type))} ›</b>
+          </button>
+        )}
         {view === 'home' && (
           <>
             <header className="topbar">
@@ -422,6 +482,11 @@ export default function App() {
           </section>
         )}
 
+        {view === 'track' && trackOrder && (
+          <OrderTracker order={trackOrder} sync={sync} itemName={itemName}
+            onBack={() => setView('orders')} onNewOrder={() => setView('home')} />
+        )}
+
         {view === 'orders' && (
           <section>
             <h1 className="page-title">{t('ord_title')}</h1>
@@ -429,8 +494,12 @@ export default function App() {
               <ul className="orders">
                 {history.map((o) => (
                   <li key={o.order_code} className="order">
-                    <div className="order__head"><b dir="ltr">{o.order_code}</b><span className="muted">{o.date_label}</span></div>
-                    <p className="muted">{o.items.map((i) => `${i.qty}× ${!i.kind && byId[i.id] ? tp(byId[i.id]).name : i.name}`).join(' · ')}</p>
+                    <div className="order__head">
+                      <b dir="ltr">{o.order_code}</b>
+                      {o.track_token && <span className={`st-chip st-${o.status || 'nuevo'}`}>{t(statusKey(o.status || 'nuevo', o.order_type))}</span>}
+                      <span className="muted">{o.date_label}</span>
+                    </div>
+                    <p className="muted">{o.items.map((i) => `${i.qty}× ${itemName(i)}`).join(' · ')}</p>
                     <div className="order__foot">
                       <strong className="price">{money(o.total)}</strong>
                       <div className="order__btns">
@@ -439,7 +508,9 @@ export default function App() {
                           const next = o.items.map((i) => makeLine(i.config ? { ...i.config, qty: i.qty } : { kind: 'product', productId: i.id, qty: i.qty }));
                           setCart(resolveLines(next, byId, combosById).map((r) => r.line)); setView('cart');
                         }}>{t('repeat')}</button>
-                        <a className="btn-soft sm wa" href={o.waUrl} target="_blank" rel="noopener noreferrer"><IconWhatsApp width={16} /> {t('resend')}</a>
+                        {o.track_token
+                          ? <button className="btn-soft sm" onClick={() => openTrack(o.order_code)}>{t('tr_view')}</button>
+                          : o.waUrl && <a className="btn-soft sm wa" href={o.waUrl} target="_blank" rel="noopener noreferrer"><IconWhatsApp width={16} /> {t('resend')}</a>}
                       </div>
                     </div>
                   </li>
@@ -467,7 +538,7 @@ export default function App() {
         <button ref={cartBtn} className={view === 'cart' || view === 'checkout' ? 'on' : ''} onClick={() => setView('cart')} aria-label={t('nav_cart')}>
           <IconCart />{count > 0 && <i className="badge">{count}</i>}
         </button>
-        <button className={view === 'orders' ? 'on' : ''} onClick={() => setView('orders')} aria-label={t('nav_orders')}><IconReceipt /></button>
+        <button className={view === 'orders' || view === 'track' ? 'on' : ''} onClick={() => setView('orders')} aria-label={t('nav_orders')}><IconReceipt />{activeOrder && <i className="badge dot" />}</button>
         <button className={view === 'favs' ? 'on' : ''} onClick={() => setView('favs')} aria-label={t('nav_favs')}><IconStar /></button>
       </nav>
 
@@ -507,7 +578,6 @@ export default function App() {
           </div>
         </div>
       )}
-      {result && <TicketModal result={result} onClose={() => setResult(null)} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

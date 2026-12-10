@@ -180,3 +180,20 @@
 .aitems { margin: 6px 0; padding-left: 18px; font-size: 13.5px; }
 .aitems small { color: var(--muted); }
 .aprice small { font-weight: 400; color: var(--muted); font-size: 11px; }
+
+/* v7: estados del pedido */
+.aside nav button i.anew { background: var(--a2); color: #fff; }
+.aorders__filter { margin-bottom: 12px; }
+.aorder.st-nuevo { border-color: rgba(247,168,75,.6); box-shadow: 0 0 0 1px rgba(247,168,75,.25); }
+.aorder.st-rechazado, .aorder.st-cancelado, .aorder.st-entregado { opacity: .75; }
+.astatus { font-style: normal; font-size: 11.5px; padding: 2px 9px; border-radius: 9px; background: rgba(247,168,75,.15); color: var(--a1); }
+.astatus.st-nuevo { background: var(--a1); color: #1a1a1a; font-weight: 700; }
+.astatus.st-entregado { background: rgba(74,222,128,.14); color: #4ade80; }
+.astatus.st-rechazado, .astatus.st-cancelado { background: rgba(238,90,111,.15); color: #ff8b9b; }
+.astatus-actions { margin: 10px 0 4px; }
+.anote { color: #ff9aa8; font-weight: 600; }
+.areject { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border-radius: 12px; background: rgba(238,90,111,.08); border: 1px solid rgba(238,90,111,.3); font-size: 13.5px; }
+.areject .achips button { font-size: 12.5px; }
+.abtn.awa { background: #1f8f4e; color: #fff; }
+.abtn.awa:hover { background: #24a35a; }
+.asel-status { width: auto; padding: 6px 8px; font-size: 13px; border-radius: 8px; }

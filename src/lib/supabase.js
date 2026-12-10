@@ -51,7 +51,17 @@ export async function uploadTicket(blob, code) {
   return supabase.storage.from('tickets').getPublicUrl(path).data.publicUrl;
 }
 
+/** Guarda el pedido. Reintenta una vez si la red falla (el código único evita duplicados). */
 export async function saveOrder(order) {
-  const { error } = await withTimeout(supabase.from('orders').insert(order), 8000);
-  if (error) throw error;
+  for (let i = 0; ; i++) {
+    try {
+      const { error } = await withTimeout(supabase.from('orders').insert(order), 10000);
+      if (!error) return;
+      if (error.code === '23505' && i > 0) return; // ya quedó guardado en el primer intento
+      throw error;
+    } catch (e) {
+      if (i >= 1) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
 }
