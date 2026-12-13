@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { money } from '../lib/format.js';
+import { searchZones } from '../lib/zones.js';
 import { useI18n } from '../i18n/index.jsx';
 import { IconBack, IconPin, IconCheck } from './Icons.jsx';
 
-const TYPES = ['domicilio', 'recoger', 'mesa'];
 export const PAYMENTS = [
   { id: 'efectivo', icon: '💵' },
   { id: 'nequi', icon: '📱' },
@@ -39,11 +39,12 @@ export async function requestLocation() {
 }
 
 /** Paso 3: datos de entrega, GPS y método de pago. */
-export default function CheckoutView({ total, count, customer, setCustomer, location, setLocation, onBack, onSubmit, busy, orderOpen = true }) {
+export default function CheckoutView({ total, fee = 0, grandTotal = total, zones = [], zone = null, types = ['domicilio', 'recoger'],
+  count, customer, setCustomer, location, setLocation, onBack, onSubmit, busy, orderOpen = true }) {
   const { t } = useI18n();
   const [errors, setErrors] = useState({});
   const [gps, setGps] = useState(location ? 'ok' : 'idle'); // idle | loading | ok | denied | unavailable | unsupported
-  const ERR_KEY = { name: 'name', phone: 'phone', address: 'address', cashWith: 'cash' };
+  const ERR_KEY = { name: 'name', phone: 'phone', address: 'address', cashWith: 'cash', zoneId: 'zone' };
   const set = (k) => (e) => {
     setCustomer({ ...customer, [k]: e.target.value });
     if (errors[ERR_KEY[k]]) setErrors((er) => ({ ...er, [ERR_KEY[k]]: undefined }));
@@ -71,10 +72,10 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
     const err = {};
     if (!customer.name.trim()) err.name = t('err_name');
     if (String(customer.phone).replace(/\D/g, '').length < 7) err.phone = t('err_phone');
+    if (delivery && zones.length && !zone) err.zone = t('err_zone');
     if (delivery && !customer.address.trim()) err.address = t('err_address');
-    if (customer.type === 'mesa' && !customer.address.trim()) err.address = t('err_table');
     if (!customer.payment) err.payment = t('err_payment');
-    if (customer.payment === 'efectivo' && cashNum && cashNum < total) err.cash = t('err_cash');
+    if (customer.payment === 'efectivo' && cashNum && cashNum < grandTotal) err.cash = t('err_cash');
 
     const loc = location; // El GPS es opcional: si falta, se pide el pin por WhatsApp.
 
@@ -95,7 +96,7 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
 
       <h2 className="section-title sm">{t('yourData')}</h2>
       <div className="seg">
-        {TYPES.map((id) => (
+        {types.map((id) => (
           <button type="button" key={id} className={customer.type === id ? 'on' : ''} onClick={() => setCustomer({ ...customer, type: id })}>
             {t(`type_${id}`)}
           </button>
@@ -114,10 +115,15 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
         {errors.phone && <em>{errors.phone}</em>}
       </label>
 
-      {customer.type !== 'recoger' && (
+      {delivery && zones.length > 0 && (
+        <ZonePicker zones={zones} zone={zone} error={errors.zone}
+          onPick={(z) => { setCustomer({ ...customer, zoneId: z ? z.id : '' }); if (z) setErrors((er) => ({ ...er, zone: undefined })); }} />
+      )}
+
+      {delivery && (
         <label className={`field ${errors.address ? 'has-error' : ''}`}>
-          <span>{delivery ? t('address') : t('table')}</span>
-          <input value={customer.address} onChange={set('address')} placeholder={delivery ? t('addressPh') : t('tablePh')} autoComplete={delivery ? 'street-address' : 'off'} />
+          <span>{t('address')}</span>
+          <input value={customer.address} onChange={set('address')} placeholder={t('addressPh')} autoComplete="street-address" />
           {errors.address && <em>{errors.address}</em>}
         </label>
       )}
@@ -178,7 +184,7 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
         <label className={`field ${errors.cash ? 'has-error' : ''}`}>
           <span>{t('cashWith')}</span>
           <input value={customer.cashWith || ''} onChange={set('cashWith')} placeholder={t('cashPh')} inputMode="numeric" dir="ltr" />
-          {cashNum >= total && cashNum > 0 && <small className="hint">{t('change', { n: money(cashNum - total) })}</small>}
+          {cashNum >= grandTotal && cashNum > 0 && <small className="hint">{t('change', { n: money(cashNum - grandTotal) })}</small>}
           {errors.cash && <em>{errors.cash}</em>}
         </label>
       )}
@@ -188,11 +194,20 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
         <textarea value={customer.notes} onChange={set('notes')} rows={2} placeholder={t('notesPh')} />
       </label>
 
+      {delivery && (
+        <dl className="sum">
+          <div><dt>{t('subtotal')} · {t('items', { n: count })}</dt><dd dir="ltr">{money(total)}</dd></div>
+          <div><dt>{t('deliveryFee')}{zone ? ` · ${zone.name}` : ''}</dt>
+            <dd dir="ltr">{zone ? money(fee) : zones.length ? <span className="muted">{t('zonePending')}</span> : t('feeConfirm')}</dd></div>
+          <div className="sum__total"><dt>{t('total')}</dt><dd dir="ltr">{money(grandTotal)}</dd></div>
+        </dl>
+      )}
+
       {!orderOpen && <p className="closed-note" role="status">🕒 {t('closed')}</p>}
       <div className="cart__total">
         <div>
-          <span className="muted">{t('total')} · {t('items', { n: count })}</span>
-          <strong>{money(total)}</strong>
+          <span className="muted">{t('total')} · {t('items', { n: count })}{delivery && zone ? ` + ${t('deliveryFee').toLowerCase()}` : ''}</span>
+          <strong>{money(grandTotal)}</strong>
         </div>
         <button type="submit" className={`btn-primary lg ${orderOpen ? '' : 'is-closed'}`} disabled={busy || !orderOpen}>
           {busy ? <span className="spinner" /> : <IconCheck width={20} />}
@@ -200,5 +215,62 @@ export default function CheckoutView({ total, count, customer, setCustomer, loca
         </button>
       </div>
     </form>
+  );
+}
+
+/** Lista desplegable con búsqueda: el cliente escribe su barrio o un lugar cercano y elige la zona. */
+function ZonePicker({ zones, zone, onPick, error }) {
+  const { t } = useI18n();
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const box = useRef(null);
+  const list = searchZones(zones, q, 80);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  useEffect(() => { setHi(0); }, [q]);
+
+  const pick = (z) => { onPick(z); setQ(''); setOpen(false); };
+  const key = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((i) => Math.min(i + 1, list.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(i - 1, 0)); }
+    else if (e.key === 'Enter' && open) { e.preventDefault(); if (list[hi]) pick(list[hi]); }
+    else if (e.key === 'Escape') setOpen(false);
+  };
+
+  return (
+    <div className={`field zone ${error ? 'has-error' : ''}`} ref={box}>
+      <span>{t('zone')}</span>
+      {zone && !open ? (
+        <button type="button" className="zone__chosen" onClick={() => setOpen(true)}>
+          <IconPin width={18} height={18} />
+          <b>{zone.name}</b>
+          <em dir="ltr">{money(zone.fee)}</em>
+          <small>{t('zoneChange')}</small>
+        </button>
+      ) : (
+        <input value={q} autoFocus={!!zone} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={key}
+          placeholder={t('zonePh')} role="combobox" aria-expanded={open} aria-autocomplete="list" autoComplete="off" />
+      )}
+      {open && (
+        <ul className="zone__list" role="listbox">
+          {list.map((z, i) => (
+            <li key={z.id} role="option" aria-selected={zone?.id === z.id}>
+              <button type="button" className={`${i === hi ? 'hi' : ''} ${zone?.id === z.id ? 'on' : ''}`}
+                onMouseEnter={() => setHi(i)} onClick={() => pick(z)}>
+                <span>{z.name}</span><em dir="ltr">{money(z.fee)}</em>
+              </button>
+            </li>
+          ))}
+          {!list.length && <li className="zone__none">{t('zoneNone')}</li>}
+        </ul>
+      )}
+      {error ? <em>{error}</em> : <small className="zone__help">{t('zoneHelp')}</small>}
+    </div>
   );
 }

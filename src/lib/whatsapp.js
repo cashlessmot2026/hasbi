@@ -18,8 +18,13 @@ function detail(order) {
     lines.push(`• ${it.qty} x ${it.kind === 'combo' ? '🎁 ' : ''}${it.name} — ${money(it.subtotal)}`);
     (it.options || []).forEach((o) => lines.push(`   ↳ ${o}`));
   });
+  if (order.delivery_fee > 0) {
+    lines.push('', `Productos: ${money(order.total - order.delivery_fee)}`);
+    lines.push(`🛵 Domicilio${order.delivery_zone ? ` (${order.delivery_zone})` : ''}: ${money(order.delivery_fee)}`);
+  }
   lines.push('', `💰 *TOTAL: ${money(order.total)}*`);
   lines.push(TYPE_LABEL[order.order_type] || order.order_type);
+  if (order.delivery_zone && !(order.delivery_fee > 0)) lines.push(`📍 Zona: ${order.delivery_zone}`);
   if (order.address) lines.push(`${order.order_type === 'mesa' ? '🪑 Mesa' : '🏠 Dirección'}: ${order.address}`);
   if (order.payment_method) lines.push(`💳 Pago: ${PAY_LABEL[order.payment_method] || order.payment_method}`);
   if (order.cash_with) lines.push(`💵 Pagas con ${money(order.cash_with)} · vuelto ${money(order.cash_with - order.total)}`);
@@ -57,6 +62,22 @@ export function buildCustomerMessage(order, link) {
 
   const key = order.status === 'enviado' ? `enviado_${order.order_type}` : order.status;
   return [head, '', NEXT_LABEL[key] || `Estado: ${order.status}`, code, ...track].join('\n');
+}
+
+/** Aviso al cliente cuando el restaurante corrige la zona o el valor del domicilio. */
+export function buildDeliveryChangeMessage(order, link) {
+  const name = String(order.customer_name || '').split(' ')[0];
+  return [
+    `Hola${name ? ` ${name}` : ''} 👋, te escribimos de *${BUSINESS.name}*.`, '',
+    `🛵 Actualizamos el domicilio de tu pedido *${order.order_code}*:`,
+    order.delivery_zone ? `📍 Zona: ${order.delivery_zone}` : null,
+    `Domicilio: ${money(order.delivery_fee || 0)}`,
+    `Productos: ${money(order.total - (order.delivery_fee || 0))}`,
+    `💰 *Nuevo total a pagar: ${money(order.total)}*`,
+    order.cash_with ? `💵 Pagas con ${money(order.cash_with)} · vuelto ${money(Math.max(0, order.cash_with - order.total))}` : null,
+    ...(link ? ['', '📲 Tu ticket digital ya muestra el nuevo valor:', link] : []),
+    '', 'Si tienes alguna duda, responde a este mensaje. ¡Gracias! 🙌',
+  ].filter((l) => l !== null).join('\n');
 }
 
 /** Teléfono del cliente para WhatsApp: solo dígitos; un celular colombiano de 10 dígitos recibe el 57. */

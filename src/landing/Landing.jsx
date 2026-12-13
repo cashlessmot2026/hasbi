@@ -37,7 +37,7 @@ export default function Landing() {
   useEffect(() => { document.title = 'Hasbi · Bienvenido'; }, []);
 
   const links = [
-    { id: 'menu', href: `${BASE}?mesa=1`, icon: <span className="lk__emoji">🍽️</span>, title: t('lk_menu'), sub: t('lk_menuSub'), primary: true },
+    { id: 'menu', href: BASE, icon: <span className="lk__emoji">🍽️</span>, title: t('lk_menu'), sub: t('lk_menuSub'), primary: true },
     { id: 'google', href: GOOGLE_REVIEW, icon: <GoogleLogo />, title: t('lk_google'), sub: t('lk_googleSub'), stars: true },
     { id: 'tripadvisor', href: TRIPADVISOR_REVIEW, icon: <TripadvisorLogo />, title: t('lk_trip'), sub: t('lk_tripSub') },
   ];

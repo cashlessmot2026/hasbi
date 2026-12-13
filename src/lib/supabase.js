@@ -22,21 +22,24 @@ export async function loadMenu() {
     if (cats.error) throw cats.error;
     if (prods.error) throw prods.error;
     if (!cats.data?.length || !prods.data?.length) throw new Error('menú vacío');
-    const [settings, banners, locations, combos] = await withTimeout(Promise.all([
+    const [settings, banners, locations, combos, zones] = await withTimeout(Promise.all([
       supabase.from('settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('banners').select('*').order('sort'),
       supabase.from('locations').select('*').order('sort'),
       // Si la migración v4 aún no se ejecutó, la tabla no existe: el menú funciona sin combos.
       supabase.from('combos').select('*').order('sort'),
-    ]), 6000).catch(() => [{}, {}, {}, {}]);
+      // Zonas de domicilio (migración v8). Sin la tabla, el pedido a domicilio funciona sin valor de domicilio.
+      supabase.from('delivery_zones').select('id,name,fee,sort').order('fee').order('sort'),
+    ]), 6000).catch(() => [{}, {}, {}, {}, {}]);
     return {
       categories: cats.data, products: prods.data, source: 'supabase',
       settings: settings?.data || null, banners: banners?.data || [], locations: locations?.data || [],
       combos: combos?.error ? [] : combos?.data || [],
+      zones: zones?.error ? [] : zones?.data || [],
     };
   } catch (err) {
     console.warn('[Hasbi] Usando menú local:', err?.message || err);
-    return { categories: CATEGORIES, products: PRODUCTS, source: 'local', settings: null, banners: [], locations: [], combos: [] };
+    return { categories: CATEGORIES, products: PRODUCTS, source: 'local', settings: null, banners: [], locations: [], combos: [], zones: [] };
   }
 }
 

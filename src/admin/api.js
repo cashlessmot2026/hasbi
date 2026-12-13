@@ -20,6 +20,8 @@ export const login = async (pass) => {
 export const loadAll = () => rpc('admin_data');
 export const loadOrders = () => rpc('admin_orders');
 export const setOrderStatus = (order_id, new_status, note = null) => rpc('admin_order_status', { order_id, new_status, note });
+// Corrige la zona y el valor del domicilio de un pedido; el servidor recalcula el total y devuelve el pedido.
+export const setOrderDelivery = (order_id, zone, fee) => rpc('admin_order_delivery', { order_id, zone, fee });
 // admin_save reemplaza la fila (delete + insert) y la FK banners.combo_id es "on delete set null":
 // al guardar un combo se perdería el enlace del banner, así que se vuelve a enlazar después.
 export const save = async (entity, rec) => {

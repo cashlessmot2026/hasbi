@@ -14,6 +14,7 @@ import UpsellSheet from './components/UpsellSheet.jsx';
 import OrderTracker from './components/OrderTracker.jsx';
 import ComboDetail, { comboFrom, comboAvailable } from './components/ComboDetail.jsx';
 import { useOrderTime, isOrderTime } from './lib/hours.js';
+import { deliveryFee } from './lib/zones.js';
 import { resolveLines, migrateCart, makeLine, addonPrice, addonSizeId, sizeOf } from './lib/pricing.js';
 import {
   IconHome, IconCart, IconReceipt, IconStar, IconSearch, IconClose, IconInstall, IconWhatsApp, IconGlobe, IconCheck,
@@ -42,12 +43,13 @@ function legacyCart() {
 const INITIAL_CART = legacyCart();
 const live = (x) => x && x.active !== false;
 
-const EMPTY_CUSTOMER ={ name: '', phone: '', type: 'domicilio', address: '', notes: '', payment: '', cashWith: '' };
+const EMPTY_CUSTOMER = { name: '', phone: '', type: 'domicilio', address: '', zoneId: '', notes: '', payment: '', cashWith: '' };
+const TYPES = ['domicilio', 'recoger']; // el pedido en mesa ya no existe
 const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
 
 export default function App() {
   const { t, tp, tc, tsize, lang, setLang, meta } = useI18n();
-  const [menu, setMenu] = useState({ categories: CATEGORIES, products: PRODUCTS, source: 'local', banners: [], locations: [], combos: [] });
+  const [menu, setMenu] = useState({ categories: CATEGORIES, products: PRODUCTS, source: 'local', banners: [], locations: [], combos: [], zones: [] });
   const [view, setView] = useState('home'); // home | cart | checkout | orders | favs | track
   const [cat, setCat] = useState('all');
   const [query, setQuery] = useState('');
@@ -59,6 +61,7 @@ export default function App() {
   const [history, setHistory] = useStored('hasbi.orders', []);
   const [storedCustomer, setCustomer] = useStored('hasbi.customer', EMPTY_CUSTOMER);
   const customer = { ...EMPTY_CUSTOMER, ...storedCustomer };
+  if (!TYPES.includes(customer.type)) { customer.type = 'domicilio'; customer.address = ''; } // tenían guardado "En mesa" (y el n.º de mesa)
   const [location, setLocation] = useState(null);                // GPS: no se guarda entre sesiones
   const [upsell, setUpsell] = useState(false);
   const [upsellAdded, setUpsellAdded] = useState(0);
@@ -108,7 +111,11 @@ export default function App() {
   const lines = useMemo(() => resolveLines(cartLines, byId, combosById, { name: (x) => tp(x).name, L: { side: t('side'), size: tsize } })
     .map((r) => ({ ...r, img: r.line.kind === 'combo' ? combosById[r.line.comboId]?.image_url : byId[r.line.productId]?.images?.[0] })),
   [cartLines, byId, combosById, tp, t, tsize]);
-  const total = lines.reduce((s, l) => s + l.price * l.line.qty, 0);
+  const total = lines.reduce((s, l) => s + l.price * l.line.qty, 0); // solo productos
+  // Domicilio: el valor de la zona elegida se suma al total a pagar.
+  const zone = customer.type === 'domicilio' ? (menu.zones || []).find((z) => z.id === customer.zoneId) || null : null;
+  const fee = deliveryFee(customer.type, zone);
+  const grandTotal = total + fee;
   const count = lines.reduce((s, l) => s + l.line.qty, 0);
   const qtyOf = (productId) => cartLines.reduce((s, l) => s + (l.kind === 'product' && l.productId === productId ? l.qty : 0), 0);
   const comboQty = (comboId) => cartLines.reduce((s, l) => s + (l.kind === 'combo' && l.comboId === comboId ? l.qty : 0), 0);
@@ -129,16 +136,20 @@ export default function App() {
       const changed = new Map();
       list.forEach((o, i) => {
         const r = res[i];
-        if (r && (r.status !== o.status || r.status_note !== o.status_note)) changed.set(o.order_code, r);
+        if (r && (r.status !== o.status || r.status_note !== o.status_note || r.total !== o.total
+          || (r.delivery_fee ?? 0) !== (o.delivery_fee ?? 0) || (r.delivery_zone ?? null) !== (o.delivery_zone ?? null))) changed.set(o.order_code, r);
       });
       if (changed.size) {
         setHistory((h) => h.map((o) => {
           const r = changed.get(o.order_code);
-          return r ? { ...o, status: r.status, status_note: r.status_note, status_at: r.status_at } : o;
+          return r ? { ...o, status: r.status, status_note: r.status_note, status_at: r.status_at,
+            total: r.total, delivery_fee: r.delivery_fee ?? 0, delivery_zone: r.delivery_zone ?? null } : o;
         }));
         const [code, r] = [...changed][0];
         const o = list.find((x) => x.order_code === code);
-        if (o.status) { flash(`${code}: ${t(statusKey(r.status, o.order_type))}`); navigator.vibrate?.(200); }
+        const feeChanged = r.total !== o.total || (r.delivery_fee ?? 0) !== (o.delivery_fee ?? 0);
+        if (o.status && r.status !== o.status) { flash(`${code}: ${t(statusKey(r.status, o.order_type))}`); navigator.vibrate?.(200); }
+        else if (feeChanged) { flash(t('tr_feeChanged', { code })); navigator.vibrate?.(200); }
       }
       setSync({ at: Date.now(), offline: false });
     } catch {
@@ -153,11 +164,10 @@ export default function App() {
     window.addEventListener('online', tick);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('online', tick); };
   }, [syncOrders, trackCode]);
-  // Llegó desde la landing de las mesas (?mesa=1): el pedido queda como "En mesa".
+  // Enlaces viejos del QR de las mesas (?mesa=1): ya no hay pedido en mesa, solo se limpia la URL.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     if (!p.has('mesa')) return;
-    setCustomer((c) => ({ ...EMPTY_CUSTOMER, ...c, type: 'mesa' }));
     p.delete('mesa');
     window.history.replaceState(null, '', window.location.pathname + (p.toString() ? `?${p}` : ''));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -254,6 +264,7 @@ export default function App() {
     setBusy(true);
     const delivery = customer.type === 'domicilio';
     const cash = customer.payment === 'efectivo' ? Number(String(customer.cashWith).replace(/\D/g, '')) || null : null;
+    const pay = total + (delivery ? fee : 0);
     const order = {
       order_code: orderCode(),
       track_token: newToken(),
@@ -267,7 +278,7 @@ export default function App() {
       location_accuracy: delivery && loc ? loc.acc : null,
       maps_url: delivery && loc ? `https://maps.google.com/?q=${loc.lat},${loc.lng}` : null,
       payment_method: customer.payment,
-      cash_with: cash && cash >= total ? cash : null,
+      cash_with: cash && cash >= pay ? cash : null,
       notes: customer.notes.trim() || null,
       language: lang,
       // Los productos se guardan en español: el pedido lo lee el restaurante.
@@ -278,7 +289,10 @@ export default function App() {
           kind: line.kind, options, config,
         };
       }),
-      total,
+      // Las columnas de domicilio existen desde la migración v8 (que es la que crea las zonas):
+      // sin zonas cargadas no se envían, para no romper el pedido si la migración aún no se ejecutó.
+      ...((menu.zones || []).length ? { delivery_zone: delivery && zone ? zone.name : null, delivery_fee: delivery ? fee : 0 } : {}),
+      total: pay, // productos + domicilio
       ticket_url: null,
     };
     try {
@@ -469,7 +483,8 @@ export default function App() {
         )}
 
         {view === 'checkout' && (lines.length ? (
-          <CheckoutView total={total} count={count} customer={customer} setCustomer={setCustomer}
+          <CheckoutView total={total} fee={fee} grandTotal={grandTotal} zones={menu.zones || []} zone={zone} types={TYPES}
+            count={count} customer={customer} setCustomer={setCustomer}
             location={location} setLocation={setLocation} onBack={() => setView('cart')} onSubmit={finalize} busy={busy} orderOpen={orderOpen} />
         ) : (
           <CartView lines={lines} total={0} count={0} onBrowse={() => setView('home')} />

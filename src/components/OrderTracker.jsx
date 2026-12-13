@@ -93,12 +93,18 @@ export default function OrderTracker({ order, sync, itemName, onBack, onNewOrder
             </li>
           ))}
         </ul>
+        {order.delivery_fee > 0 && (
+          <dl className="sum track__sum">
+            <div><dt>{t('subtotal')}</dt><dd dir="ltr">{money(order.total - order.delivery_fee)}</dd></div>
+            <div><dt>{t('deliveryFee')}{order.delivery_zone ? ` · ${order.delivery_zone}` : ''}</dt><dd dir="ltr">{money(order.delivery_fee)}</dd></div>
+          </dl>
+        )}
         <div className="track__total"><span>{t('total')}</span><strong dir="ltr">{money(order.total)}</strong></div>
         <dl className="track__info">
-          <div><dt>{t('tr_delivery')}</dt><dd>{t(`type_${type}`)}{order.address ? ` · ${order.address}` : ''}</dd></div>
+          <div><dt>{t('tr_delivery')}</dt><dd>{t(`type_${type}`)}{order.delivery_zone ? ` · ${order.delivery_zone}` : ''}{order.address ? ` · ${order.address}` : ''}</dd></div>
           {order.payment_method && (
             <div><dt>{t('payment').replace(/\s*\*$/, '')}</dt>
-              <dd>{t(`pay_${order.payment_method}`)}{order.cash_with ? ` · ${t('change', { n: money(order.cash_with - order.total) })}` : ''}</dd></div>
+              <dd>{t(`pay_${order.payment_method}`)}{order.cash_with ? ` · ${t('change', { n: money(Math.max(0, order.cash_with - order.total)) })}` : ''}</dd></div>
           )}
           {order.notes && <div><dt>{t('notes')}</dt><dd>{order.notes}</dd></div>}
         </dl>

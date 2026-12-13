@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { money } from '../lib/format.js';
-import { buildCustomerMessage, waPhone, whatsappUrl } from '../lib/whatsapp.js';
+import { buildCustomerMessage, buildDeliveryChangeMessage, waPhone, whatsappUrl } from '../lib/whatsapp.js';
 import { trackUrl, isFinal } from '../lib/orders.js';
-import { setOrderStatus } from './api.js';
+import { searchZones } from '../lib/zones.js';
+import { setOrderStatus, setOrderDelivery } from './api.js';
 
 const PAY = { efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', transferencia: 'Transferencia', tarjeta: 'Tarjeta' };
 const TYPE = { domicilio: '🛵 Domicilio', recoger: '🏃 Recoger', mesa: '🍽️ Mesa' };
@@ -22,7 +23,7 @@ const REASONS = ['No tenemos stock de algún producto', 'La dirección está fue
 
 const time = (iso) => new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 
-export default function Orders({ orders, onRefresh, onChanged, flash, alerts, onAlerts }) {
+export default function Orders({ orders, zones = [], onRefresh, onChanged, flash, alerts, onAlerts }) {
   const [filter, setFilter] = useState('activos');
   const list = orders.filter((o) => filter === 'todos' || !isFinal(o.status, o.order_type));
   const pending = orders.filter((o) => o.status === 'nuevo').length;
@@ -43,15 +44,17 @@ export default function Orders({ orders, onRefresh, onChanged, flash, alerts, on
         <button className={filter === 'todos' ? 'on' : ''} onClick={() => setFilter('todos')}>Todos ({orders.length})</button>
       </div>
       <div className="aorders">
-        {list.map((o) => <OrderCard key={o.id} o={o} onChanged={onChanged} flash={flash} />)}
+        {list.map((o) => <OrderCard key={o.id} o={o} zones={zones} onChanged={onChanged} flash={flash} />)}
         {!list.length && <p className="aempty">{filter === 'activos' ? 'No hay pedidos en curso.' : 'Aún no hay pedidos.'}</p>}
       </div>
     </section>
   );
 }
 
-function OrderCard({ o, onChanged, flash }) {
+function OrderCard({ o, zones, onChanged, flash }) {
   const [busy, setBusy] = useState(false);
+  const [editingFee, setEditingFee] = useState(false);
+  const [feeNotice, setFeeNotice] = useState(false); // tras corregir el domicilio: botón para avisar al cliente
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const status = o.status || 'nuevo';
@@ -80,8 +83,25 @@ function OrderCard({ o, onChanged, flash }) {
         <span>{time(o.created_at)}</span>
       </header>
       <p><b>{o.customer_name}</b> · {o.customer_phone || '—'} · {TYPE[o.order_type] || o.order_type}{o.payment_method && ` · ${PAY[o.payment_method] || o.payment_method}`}{o.language && o.language !== 'es' && ` · 🌐 ${o.language}`}</p>
+      {o.order_type === 'domicilio' && (
+        <p className="azone">📍 {o.delivery_zone || <i>Sin zona</i>} · Domicilio <b>{money(o.delivery_fee || 0)}</b>
+          {!editingFee && <button className="abtn sm ghost" onClick={() => setEditingFee(true)}>✏️ Corregir</button>}</p>
+      )}
+      {editingFee && (
+        <DeliveryEditor o={o} zones={zones} onCancel={() => setEditingFee(false)}
+          onSaved={(next) => { onChanged(next); setEditingFee(false); setFeeNotice(true); flash(`${o.order_code}: domicilio actualizado · total ${money(next.total)}`); }} />
+      )}
+      {feeNotice && phone && (
+        <div className="afeenote">
+          <span>El total cambió a <b>{money(o.total)}</b>. Avísale al cliente:</span>
+          <a className="abtn sm awa" href={whatsappUrl(buildDeliveryChangeMessage(o, link), phone)} target="_blank" rel="noopener noreferrer"
+            onClick={() => setFeeNotice(false)}>💬 Notificar cambio por WhatsApp</a>
+          <button className="abtn sm ghost" onClick={() => setFeeNotice(false)}>Cerrar</button>
+        </div>
+      )}
       {o.address && <p className="amuted">{o.order_type === 'mesa' ? '🪑 ' : '🏠 '}{o.address}</p>}
-      {o.cash_with && <p className="amuted">💵 Paga con {money(o.cash_with)} · vuelto {money(o.cash_with - o.total)}</p>}
+      {o.cash_with && <p className={`amuted ${o.cash_with < o.total ? 'awarn' : ''}`}>💵 Paga con {money(o.cash_with)} · {o.cash_with < o.total
+        ? `faltan ${money(o.total - o.cash_with)} (cambió el domicilio)` : `vuelto ${money(o.cash_with - o.total)}`}</p>}
       <ul className="aitems">
         {(o.items || []).map((i, n) => (
           <li key={n}>{i.qty}× {i.kind === 'combo' && '🎁 '}{i.name}{i.options?.length > 0 && <small> — {i.options.join(' · ')}</small>}</li>
@@ -119,7 +139,7 @@ function OrderCard({ o, onChanged, flash }) {
       )}
 
       <footer>
-        <b className="aprice">{money(o.total)}</b>
+        <b className="aprice">{money(o.total)}{o.delivery_fee > 0 && <small> (incluye domicilio {money(o.delivery_fee)})</small>}</b>
         <div className="arow">
           {phone && (
             <a className="abtn sm awa" href={whatsappUrl(buildCustomerMessage(o, link), phone)} target="_blank" rel="noopener noreferrer"
@@ -137,5 +157,54 @@ function OrderCard({ o, onChanged, flash }) {
         </div>
       </footer>
     </article>
+  );
+}
+
+/** Corrige la zona y el valor del domicilio (el cliente pudo elegir mal su zona). */
+function DeliveryEditor({ o, zones, onCancel, onSaved }) {
+  const [q, setQ] = useState('');
+  const [zone, setZone] = useState(o.delivery_zone || '');
+  const [fee, setFee] = useState(String(o.delivery_fee || 0));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const list = searchZones(zones, q, 40);
+  const feeNum = Number(String(fee).replace(/\D/g, '')) || 0;
+  const newTotal = o.total - (o.delivery_fee || 0) + feeNum;
+
+  const submit = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await setOrderDelivery(o.id, zone.trim(), feeNum);
+      onSaved(r.order || { ...o, delivery_zone: zone.trim() || null, delivery_fee: feeNum, total: newTotal });
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="afeeedit">
+      <b>Corregir domicilio</b>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar zona o punto de referencia…" autoFocus />
+      {q && (
+        <div className="achips afeeedit__list">
+          {list.map((z) => (
+            <button key={z.id} className={zone === z.name ? 'on' : ''} onClick={() => { setZone(z.name); setFee(String(z.fee)); setQ(''); }}>
+              {z.name} · {money(z.fee)}
+            </button>
+          ))}
+          {!list.length && <small className="amuted">No hay zonas con ese nombre. Escribe la zona y el valor a mano abajo.</small>}
+        </div>
+      )}
+      <div className="afeeedit__row">
+        <label><small>Zona</small><input value={zone} onChange={(e) => setZone(e.target.value)} placeholder="Zona" /></label>
+        <label><small>Valor del domicilio</small><input value={fee} onChange={(e) => setFee(e.target.value)} inputMode="numeric" /></label>
+      </div>
+      <p className="amuted">Productos {money(o.total - (o.delivery_fee || 0))} + domicilio {money(feeNum)} = <b>nuevo total {money(newTotal)}</b></p>
+      {err && <p className="aerr">{err}</p>}
+      <div className="arow end">
+        <button className="abtn ghost" onClick={onCancel}>Cancelar</button>
+        <button className="abtn primary" disabled={busy || (zone.trim() === (o.delivery_zone || '') && feeNum === (o.delivery_fee || 0))} onClick={submit}>
+          {busy ? 'Guardando…' : 'Guardar cambio'}
+        </button>
+      </div>
+    </div>
   );
 }

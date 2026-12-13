@@ -4,6 +4,7 @@ import { login, loadAll, loadOrders, save, remove, changePassword, getPass, setP
 import Orders from './Orders.jsx';
 import { ProductEditor, CategoryEditor, BannerEditor, LocationEditor, ComboEditor, MapPreview, Field } from './editors.jsx';
 import { minPrice } from '../lib/pricing.js';
+import Zones from './Zones.jsx';
 import './admin.css';
 
 const TABS = [
@@ -12,6 +13,7 @@ const TABS = [
   { id: 'combos', label: 'Combos', icon: '🎁' },
   { id: 'banners', label: 'Banners', icon: '🖼️' },
   { id: 'locations', label: 'Ubicaciones', icon: '📍' },
+  { id: 'zones', label: 'Domicilios', icon: '🛵' },
   { id: 'settings', label: 'Negocio', icon: '🏪' },
   { id: 'orders', label: 'Pedidos', icon: '🧾' },
   { id: 'security', label: 'Clave', icon: '🔒' },
@@ -121,6 +123,7 @@ function Panel({ onLogout }) {
               <span>{t.icon}</span>{t.label}
               {t.id === 'products' && <i>{data.products.length}</i>}
               {t.id === 'combos' && data.combos && <i>{data.combos.length}</i>}
+              {t.id === 'zones' && data.zones && <i>{data.zones.length}</i>}
               {t.id === 'orders' && newCount > 0 && <i className="anew">{newCount}</i>}
             </button>
           ))}
@@ -243,10 +246,12 @@ function Panel({ onLogout }) {
           </section>
         )}
 
+        {tab === 'zones' && <Zones zones={data.zones} flash={flash} onChanged={refresh} />}
+
         {tab === 'settings' && <Settings settings={data.settings} onSaved={() => saved('Datos del negocio guardados ✓')} />}
 
         {tab === 'orders' && (
-          <Orders orders={data.orders} onRefresh={refresh} flash={flash} alerts={alerts} onAlerts={enableAlerts}
+          <Orders orders={data.orders} zones={data.zones || []} onRefresh={refresh} flash={flash} alerts={alerts} onAlerts={enableAlerts}
             onChanged={(o) => setData((d) => ({ ...d, orders: d.orders.map((x) => (x.id === o.id ? o : x)) }))} />
         )}
 

@@ -89,6 +89,7 @@ function paint(ctx, order, H) {
     ['Recibe', order.customer_name],
     ['Teléfono', order.customer_phone],
     ['Entrega', TYPE_LABEL[order.order_type] || order.order_type],
+    ...(order.delivery_zone ? [['Zona', order.delivery_zone]] : []),
     ['Pago', PAY_LABEL[order.payment_method] || order.payment_method],
     ...(order.cash_with ? [['Paga con', `${money(order.cash_with)}  (vuelto ${money(order.cash_with - order.total)})`]] : []),
     ...(order.latitude != null ? [['GPS', `${order.latitude.toFixed(5)}, ${order.longitude.toFixed(5)}`]] : []),
@@ -145,6 +146,19 @@ function paint(ctx, order, H) {
   y -= 4;
   if (draw) dashed(ctx, L, R, y);
   y += 50;
+
+  // Subtotal + domicilio
+  if (order.delivery_fee > 0) {
+    const rows = [['Productos', money(order.total - order.delivery_fee)], ['Domicilio', money(order.delivery_fee)]];
+    for (const [k, v] of rows) {
+      if (draw) {
+        ctx.fillStyle = C.mute; ctx.font = `400 17px ${FONT}`; ctx.fillText(k, L, y - 14);
+        ctx.fillStyle = C.ink; ctx.font = `600 17px ${FONT}`; ctx.textAlign = 'right'; ctx.fillText(v, R, y - 14); ctx.textAlign = 'left';
+      }
+      y += 30;
+    }
+    y += 10;
+  }
 
   // Total
   if (draw) {
