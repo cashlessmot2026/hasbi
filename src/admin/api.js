@@ -32,6 +32,8 @@ export const save = async (entity, rec) => {
   return res;
 };
 export const remove = (entity, id) => rpc('admin_delete', { entity, rec_id: String(id) });
+// Abre los pedidos hoy antes de la hora (open=true) o vuelve al horario normal (open=false).
+export const setEarlyOpen = (open) => rpc('admin_early_open', { open });
 export const changePassword = (new_pass) => rpc('admin_change_password', { new_pass });
 
 /** Redimensiona (máx. 1400 px) y convierte a WebP antes de subir al bucket público "menu". */

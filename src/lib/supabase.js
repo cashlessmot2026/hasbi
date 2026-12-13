@@ -68,3 +68,10 @@ export async function saveOrder(order) {
     }
   }
 }
+
+/** Día con apertura anticipada de pedidos (settings.early_open_on, migración v10) o null. */
+export async function fetchEarlyOpen() {
+  const { data, error } = await withTimeout(supabase.from('settings').select('early_open_on').eq('id', 1).maybeSingle(), 6000);
+  if (error) return null; // sin la migración v10 no hay apertura anticipada
+  return data?.early_open_on || null;
+}

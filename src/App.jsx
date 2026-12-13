@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase, loadMenu, uploadTicket, saveOrder } from './lib/supabase.js';
+import { supabase, loadMenu, uploadTicket, saveOrder, fetchEarlyOpen } from './lib/supabase.js';
 import { CATEGORIES, PRODUCTS } from './data/menu.js';
 import { money, imgUrl, orderCode, dateLabel } from './lib/format.js';
 import { renderTicket } from './lib/ticket.js';
@@ -105,7 +105,7 @@ export default function App() {
   const byId = useMemo(() => Object.fromEntries(menu.products.map((p) => [p.id, p])), [menu.products]);
   const combosById = useMemo(() => Object.fromEntries((menu.combos || []).map((c) => [c.id, c])), [menu.combos]);
   const combos = useMemo(() => (menu.combos || []).filter((c) => comboAvailable(c, byId)), [menu.combos, byId]);
-  const orderOpen = useOrderTime();
+  const orderOpen = useOrderTime(fetchEarlyOpen); // incluye la apertura anticipada desde /admin
   const cartLines = Array.isArray(cart) ? cart : [];
   // Para mostrar al cliente (traducido) y para el restaurante (español).
   const lines = useMemo(() => resolveLines(cartLines, byId, combosById, { name: (x) => tp(x).name, L: { side: t('side'), size: tsize } })

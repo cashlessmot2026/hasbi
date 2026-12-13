@@ -5,6 +5,7 @@ import Orders from './Orders.jsx';
 import { ProductEditor, CategoryEditor, BannerEditor, LocationEditor, ComboEditor, MapPreview, Field } from './editors.jsx';
 import { minPrice } from '../lib/pricing.js';
 import Zones from './Zones.jsx';
+import EarlyOpen from './EarlyOpen.jsx';
 import './admin.css';
 
 const TABS = [
@@ -128,6 +129,8 @@ function Panel({ onLogout }) {
             </button>
           ))}
         </nav>
+        <EarlyOpen settings={data.settings} flash={flash}
+          onChanged={(early_open_on) => setData((d) => ({ ...d, settings: { ...d.settings, early_open_on } }))} />
         <div className="aside__foot">
           <a href={import.meta.env.BASE_URL} target="_blank" rel="noopener noreferrer">↗ Ver menú público</a>
           <button onClick={onLogout}>Cerrar sesión</button>

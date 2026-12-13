@@ -224,3 +224,17 @@
   .azone-row { flex-wrap: wrap; }
   .azone-row > input { flex-basis: 100%; }
 }
+
+/* ---------- Abrir pedidos antes de hora ---------- */
+.aearly { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.aearly__st { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.aearly__st i { width: 9px; height: 9px; border-radius: 50%; background: #ff8b9b; box-shadow: 0 0 0 3px rgba(238,90,111,.2); }
+.aearly.is-open .aearly__st i { background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.2); }
+.aearly small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.aearly .abtn { white-space: normal; text-align: center; line-height: 1.25; }
+@media (max-width: 860px) {
+  .aearly { display: flex; align-items: center; flex: none; padding: 6px 8px; gap: 8px; }
+  .aearly small { display: none; }
+  .aearly__st { white-space: nowrap; font-size: 13px; }
+  .aearly .abtn { width: auto; white-space: nowrap; }
+}
